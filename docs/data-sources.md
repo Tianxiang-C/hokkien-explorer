@@ -17,3 +17,7 @@ Before distributing data, record the exact source, version, license, attribution
 - NAER corpus: https://tggl.naer.edu.tw/instructions ; consult its application process for bulk use. No corpus-based frequencies claimed yet.
 
 Run `python3 scripts/import_dictionary.py` before `npm run build`. Generated public/data/itaigi.json is a separate CC0 dataset (not MIT), lazy loaded on request. CI verifies the pinned real CSV. The expanded entries are currently read/search/AI-only; synced bookmarks remain limited to the original core sample list. In-app official recording playback and full definitions require a reviewed source mapping.
+
+## v0.4 sentence sources
+
+The 14 authored practice sentences are independent teaching examples, explicitly pending native-speaker review, not corpus citations or Ministry of Education examples. Each has citation-tone romanization, translation, topic and stable word links. Official dictionary examples/audio remain linked, not republished. AI examples must be labelled generated and unverified. Users can store their own example and source notes locally. A future corpus example importer requires explicit redistribution permission and per-sentence provenance. The generated ID manifest is used to validate expanded cloud bookmarks. Expanded bookmarks are now supported in code; live D1 verification remains pending.
