@@ -155,3 +155,8 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Generated dictionary dataset (separately licensed CC0)
+/public/data/itaigi.json
+/public/data/itaigi.tmp
+__pycache__/
