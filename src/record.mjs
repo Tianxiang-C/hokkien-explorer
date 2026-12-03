@@ -14,7 +14,8 @@ export function cleanRecord(r){
   result.savedExamples=r.savedExamples.map(e=>{
    if(!e||typeof e!=='object'||!['authored-practice','ai-generated','personal'].includes(e.source))throw Error('invalid_study_record')
    for(const [k,max] of [['id',100],['han',300],['roman',400],['meaning',500]])if(typeof e[k]!=='string'||e[k].length>max||(!e[k].trim()&&k!=='roman'))throw Error('invalid_study_record')
-   return {id:e.id,han:e.han,roman:e.roman,meaning:e.meaning,source:e.source}
+   const optional={};for(const [k,max] of [['topic',80],['grammar',400]])if(e[k]!==undefined){if(typeof e[k]!=='string'||e[k].length>max)throw Error('invalid_study_record');optional[k]=e[k]}
+   return {id:e.id,han:e.han,roman:e.roman,meaning:e.meaning,source:e.source,...optional}
   })
   if(new Set(result.savedExamples.map(e=>e.id)).size!==result.savedExamples.length)throw Error('invalid_study_record')
  }
