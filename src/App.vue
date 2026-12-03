@@ -170,7 +170,7 @@ async function syncStudy(){
   // Migrate atomically; the legacy keys are kept intact for recovery.
   if(studyRaw===null)persistStudy(stateStudy());else assertCurrent('study')
   const r=await reconcileStudy(stateStudy(),syncAPI('study'),persistStudy)
-  syncConflicts.value=r.conflicts;studyPhase.value=r.errors.length?'error':r.conflicts.length?'conflict':'synced'
+  assertCurrent('study');syncConflicts.value=r.conflicts;studyPhase.value=r.errors.length?'error':r.conflicts.length?'conflict':'synced'
   if(r.errors.length)studyError.value=r.errors.length+' 条学习记录未上传；原记录保留。可手动重试。'
   return r.errors.some((x:any)=>x.retry)
  }catch(e:any){if(e?.message==='login_required'||e?.message==='account_changed')cacheFailure('study',e);else if(!studyCacheBlocked.value){studyPhase.value='error';studyError.value='学习记录同步未完成，本地记录保留。'}return !studyCacheBlocked.value&&retryable(e)}finally{studySyncBusy.value=false}
@@ -181,7 +181,7 @@ async function refreshCloud(){
  try{
   assertCurrent('bookmark')
   const r=await reconcileBookmarks(bookmarkState.value,syncAPI('bookmark'),persistBookmarks)
-  bookmarkConflicts.value=r.conflicts;bookmarkPhase.value=r.errors.length?'error':r.conflicts.length?'conflict':'synced'
+  assertCurrent('bookmark');bookmarkConflicts.value=r.conflicts;bookmarkPhase.value=r.errors.length?'error':r.conflicts.length?'conflict':'synced'
   if(r.errors.length)bookmarkError.value=r.errors.length+' 条收藏未上传，待同步操作保留。'
   return r.errors.some((x:any)=>x.retry)
  }catch(e:any){if(e?.message==='login_required'||e?.message==='account_changed')cacheFailure('bookmark',e);else if(!bookmarkCacheBlocked.value){bookmarkPhase.value='error';bookmarkError.value='收藏同步未完成，本机缓存及待同步操作保留。'}return !bookmarkCacheBlocked.value&&retryable(e)}finally{busy.value=false}
