@@ -6,15 +6,17 @@
 - 仓库：Tianxiang-C/hokkien-explorer，主分支 main。
 - 产品：闽南语探索 / Hokkien Explorer，以台湾闽南语词汇、例句、复习及 AI 辅助学习为核心。
 - 当前应用版本：v0.7.3（package.json 与页面标识一致）。
-- 已验证部署的应用提交：0d765251e654919afaefd298c07e3e4550ad9b64。
+- 已验证部署的最新功能提交：10389a4d721fc39e8030e7aab1b5d099f6d3f2a0（v0.7.3 界面 + AI 多会话第一阶段后端）；此前 v0.7.3 阅读体验提交为 0d76525。
 - 测试站点：https://hokkien-explorer-staging.cuitxpsy.workers.dev/
 - Cloudflare Worker 与独立 D1 均名为 hokkien-explorer-staging；Workers Builds 连接 main 自动构建部署。尚未建立面向公众的生产环境。
 - v0.7.3 构建 ID：1ef0dff9-53c0-437a-bf62-e91059b80061，已查询确认 success；JavaScript 自动测试 44/44，线上 HTTP smoke 通过（词典 19,775 条、静态资源、PWA、OAuth 入口与未登录 API 安全检查）。真实浏览器验收不能以此替代。
-- 文档提交 8a9b9de 的构建 4c4b855a-56f7-48a2-a4b6-eebf28b1e60f 已核验 success，18:45 UTC+8 部署；后续第一阶段 API 提交的构建结果待核验。
+- 文档提交 8a9b9de 的构建 4c4b855a-56f7-48a2-a4b6-eebf28b1e60f 已核验 success，18:45 UTC+8 部署。
+- 多会话后端提交 10389a4 的构建 382d795c-6131-4b7f-9969-a863f97116da 已核验 success，18:52 UTC+8；Python 3/3、JavaScript 47/47、Vite 编译与 HTTP smoke（含未登录会话 API）全部通过。实际部署 Worker version 279b3469-eab5-4546-afea-6ada27ac359e，流量 100%。
+- 独立 staging D1 已执行 0003_ai_conversations.sql，核验表、索引、用户外键 ON DELETE CASCADE；迁移后初始会话数为 0。原有表未修改。此次状态文档提交可能另触发构建，不预先声明该构建成功。
 
 ## 2. 已实现与验证状态
 
-- AI 多会话第一阶段：新增 0003 迁移、按账号隔离的会话 CRUD API、固定供应商/词条上下文、revision 冲突保护、容量与消息校验、SQLite 集成测试；代码已提交时不代表测试或部署已通过。前端尚未接入，应用界面仍为 v0.7.3。详见 docs/ai-conversations.md。
+- AI 多会话第一阶段：0003 迁移与会话 CRUD API 已部署，固定供应商/词条上下文、revision 冲突保护、容量与消息校验、SQLite 集成测试通过；真实登录后的会话 API CRUD 和跨设备验收尚未进行。前端尚未接入，应用界面仍为 v0.7.3。详见 docs/ai-conversations.md。
 
 | 模块 | 当前状态 |
 |---|---|
@@ -34,7 +36,7 @@
 - src/markdown.mjs、src/MarkdownAnswer.vue：安全 Markdown 子集，以 Vue 文本节点渲染，不执行原始 HTML，不自动生成模型链接。
 - worker/index.mjs：OAuth、会话、收藏、学习记录、AI 与密钥 API；worker/ai.mjs：固定供应商请求适配；worker/vault.mjs：AES-GCM 加解密。
 - scripts/import_dictionary.py：固定上游版本的 CC0 数据导入；scripts/build-pwa.mjs、scripts/sw-template.js：离线公开资源；scripts/staging-config.mjs、scripts/smoke.mjs：部署配置及线上验收。
-- migrations/0001_initial.sql、0002_learning.sql：已在独立 D1 应用；已有表结构必须保留。曾通过 D1 API 执行迁移，Wrangler 迁移历史未必有对应记录，不能盲目重置。
+- migrations/0001_initial.sql、0002_learning.sql、0003_ai_conversations.sql：已在独立 D1 应用；已有表结构必须保留。曾通过 D1 API 执行迁移，Wrangler 迁移历史未必有对应记录，不能盲目重置。
 - API 请求使用 redirect: manual 并拒绝 3xx，不转发供应商凭据。v0.7.2 首次构建失败是旧测试仍要求 redirect: error，已在 cd1d3b1 修正并补回归测试。
 - 本地 Node.js 22；npm test、npm run build；Python 导入测试与线上 smoke 见部署文档。
 
@@ -42,13 +44,13 @@
 - 词典为对照词而非完整释义；无真实词频、正式分级、站内真人音频或已授权官方例句全文。自编/AI 示例需人工核查。
 - ChatGPT Plus 官方直接接入未实现，Plus 不等同普通 API 额度；外部提示为备用。
 - 现有模型选择项不是供应商账户可用性的保证，新增或替换模型需核对官方文档并实测。
-- 当前 AI 对话历史仅在页面内存中；刷新、切换供应商/词条等可清除，尚无持久化历史。学习记录编辑后仍需手动同步。
+- 当前前端 AI 对话历史仍仅在页面内存中；刷新、切换供应商/词条等可清除。云端会话 API 已部署，但前端尚未使用，故用户仍无法恢复会话。学习记录编辑后仍需手动同步。
 - 暂不开放公众注册；不触碰其他 Cloudflare 项目。密钥主密钥不可随意轮换，否则已有加密凭据不可解密。
 - 详见 AGENTS.md；不得记录个人数据内容、凭据或私密标识。
 
 ## 5. 下一阶段（计划，尚未实现）
 1. 验收 v0.7.3：Safari/Edge Markdown、台罗组合声调符号、长回答滚动、登录首屏；分别确认 DeepSeek 和 Gemini 实际模型请求。
-2. 多会话 AI 对话历史：第一阶段后端代码及迁移、安全测试已编写；先核验迁移与构建，再接入本地草稿/云端持久化、新建与切换、重命名、删除、跨设备恢复；真实浏览器测试尚未进行。
+2. 多会话 AI 对话历史：第一阶段后端与迁移已验收；下一项开发为 v0.7.4 前端会话列表、本地草稿/云端持久化、新建与切换、重命名、删除、跨设备恢复。先处理冲突与未保存内容，再进行真实登录与浏览器测试。
 3. 学习记录自动同步：本地优先、防抖、断网重试、状态指示、保留 revision 冲突保护；避免数据覆盖。
 4. 增强自然语言词典关联（简繁转换、短语/多关键词、检索证据来源）；再做真实频率与合法语料资源整合。
 5. 真人音频与听说训练、个性化复习、移动端/PWA 验收及正式发布安全检查。

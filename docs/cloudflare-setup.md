@@ -2,7 +2,7 @@
 
 ## Current status (2026-12-03)
 
-The independent hokkien-explorer-staging Worker and D1 database are provisioned. Both existing SQL migrations were applied via D1 API and all seven application tables verified. The compiled v0.7.3 application is deployed at https://hokkien-explorer-staging.cuitxpsy.workers.dev/ . GitHub OAuth and AI are enabled for allowlisted testers. Preview URLs are disabled. Runtime secrets GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET and VAULT_MASTER_KEY exist; never document their values. See PROJECT_STATE.md for verification status.
+The independent hokkien-explorer-staging Worker and D1 database are provisioned. The three SQL migrations were applied via D1 API; the seven original application tables were verified, and the new ai_conversations table, index and cascade foreign key were confirmed. The compiled v0.7.3 application is deployed at https://hokkien-explorer-staging.cuitxpsy.workers.dev/ . GitHub OAuth and AI are enabled for allowlisted testers. Preview URLs are disabled. Runtime secrets GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET and VAULT_MASTER_KEY exist; never document their values. See PROJECT_STATE.md for verification status.
 
 Workers Builds is already connected to main. Current build command:
 
@@ -20,7 +20,7 @@ Existing build variables: NODE_VERSION=22, STAGING_D1_ID (existing D1 binding), 
 
 ## AI conversation migration (phase 1)
 
-Apply `migrations/0003_ai_conversations.sql` to the existing staging D1 before deploying the conversation API. It is additive and idempotent. Verify the table/index and cascade foreign key; do not reset the database or replay old migrations blindly. Native Workers Builds does not apply SQL migrations. Keep the new table on Worker rollback. See `docs/ai-conversations.md` and PROJECT_STATE.md for actual status.
+The staging D1 migration `migrations/0003_ai_conversations.sql` has already been applied and verified; the corresponding API build succeeded. For new environments apply the migration before deploying the conversation API. It is additive and idempotent. Verify the table/index and cascade foreign key; do not reset the database or replay old migrations blindly. Native Workers Builds does not apply SQL migrations. Keep the new table on Worker rollback. See `docs/ai-conversations.md` and PROJECT_STATE.md for actual status.
 
 ## Recommended: connect existing Worker to GitHub via Workers Builds
 
