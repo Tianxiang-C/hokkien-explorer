@@ -16,3 +16,5 @@
 - 用户指定默认使用 DeepSeek。独立联网选择器默认 deepseek-flash，Gemini 保留；普通会话不变。使用现有密钥，无需独立搜索 API。
 - 官方说明：https://api-docs.deepseek.com/zh-cn/guides/web_tools/ ；https://api-docs.deepseek.com/zh-cn/quick_start/pricing/ 。2026-11-13 发布，11-18 12:00 UTC+8 起模型触发的服务端搜索和抓取不再单独计费，结果纳入 Token 计费。直接调用 Search & Fetch API 仍另计费，本项目不使用。
 - Chat Completions：tools=[{type:deepseek_web_search}]，thinking disabled，模型自行决定搜索；仅采集完成的工具来源和实际 annotations 引用，拒绝不安全 URL 与无效偏移；不传历史、不持久化。暂不接入深度思考搜索，以减少延迟和费用。真实账户待验收。
+
+- 验收记录：2026-12-03，f18ea4d，Cloudflare build f76349f8-ff72-4cb6-ba55-8f4ff0da8954 success；Python 3/3、JS 59/59、编译、HTTP smoke 通过；Worker 9c184a2d-ec0d-477a-92cc-e24c001bcf9b 100% 流量。未发真实付费请求，实际联网、引用来源及浏览器仍待用户验收。
