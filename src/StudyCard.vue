@@ -3,11 +3,11 @@ import {computed,ref,watch} from 'vue'
 import {examplesFor} from './examples.mjs'
 import {officialExamplesUrl} from './core.mjs'
 const props=defineProps<{word:any,record:any,localScope:string,disabled?:boolean,notice?:string,section?:string}>()
-const emit=defineEmits(['rate','note','example-task'])
+const emit=defineEmits(['rate','note','example-task','update:section'])
 const visible=ref(true),note=ref(''),personal=ref('')
 const opened=ref('examples')
-watch(()=>props.section,section=>{if(section)opened.value=section},{immediate:true})
-function toggleSection(id:string){opened.value=opened.value===id?'':id}
+watch(()=>props.section,section=>{if(section!==undefined)opened.value=section},{immediate:true})
+function toggleSection(id:string){opened.value=opened.value===id?'':id;emit('update:section',opened.value)}
 watch(()=>[props.word.id,props.localScope,props.record?.note,props.record?.personalExample],()=>{note.value=props.record?.note||'';personal.value=props.record?.personalExample||'';visible.value=true},{immediate:true})
 const items=computed(()=>examplesFor(props.word))
 const collected=computed(()=>props.record?.savedExamples||[])
