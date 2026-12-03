@@ -2,9 +2,10 @@
 
 An open-source Hokkien learning platform for vocabulary exploration, pronunciation, contextual learning, and spaced repetition.
 
-## v0.2 开发预览
+## v0.3 开发预览
 
-- 18 条独立编写的台湾台语示例词；不代表真实词频排名。
+- 18 条独立编写的台湾台语示例词，以及可生成的 iTaigi CC0 扩展词典（上游约19,000条记录）；不代表真实词频排名。
+- 扩展词典支持检索、词条来源展示和 AI 学习提示；官方真人录音通过词典搜索链接查阅，扩展词收藏暂未启用。
 - 简繁汉字、台罗拼音及释义搜索、分类、随机探索。
 - 当前浏览器本地收藏及 JSON 导出。
 - 结合词条生成学习提示，可复制到 ChatGPT。已编写 DeepSeek、Gemini、OpenAI API 适配器，需登录、服务器配置和真实凭据验证后使用；SIWC 未启用。
@@ -16,6 +17,7 @@ An open-source Hokkien learning platform for vocabulary exploration, pronunciati
 Node.js 22:
 ```sh
 npm install
+python3 scripts/import_dictionary.py
 npm test
 npm run dev
 npm run build
