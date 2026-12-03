@@ -13,11 +13,13 @@ async function knownWordId(id,env){
  return (await manifestPromise).has(id)
 }
 const now=()=>Math.floor(Date.now()/1000)
-const configured=e=>Boolean(e.DB&&e.APP_ORIGIN&&e.GITHUB_CLIENT_ID&&e.GITHUB_CLIENT_SECRET)
+const configured=e=>Boolean(e.DB&&e.APP_ORIGIN&&e.GITHUB_CLIENT_ID&&e.GITHUB_CLIENT_SECRET&&(e.STAGING_MODE!=='true'||/^\d+(,\d+)*$/.test(e.STAGING_TESTER_IDS||'')))
+const permitted=(env,id)=>env.STAGING_MODE!=='true'||String(env.STAGING_TESTER_IDS||'').split(',').includes(String(id).replace(/^github:/,''))
 const redirect=(url,cookies=[])=>{const h=new Headers({Location:url,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});for(const c of cookies)h.append('Set-Cookie',c);return new Response(null,{status:302,headers:h})}
 async function user(req,env){
  const token=cookie(req,SID);if(!validToken(token))return null
- return env.DB.prepare('SELECT users.id,users.login FROM sessions JOIN users ON users.id=sessions.user_id WHERE token_hash=? AND expires_at>?').bind(await hashToken(token),now()).first()
+ const row=await env.DB.prepare('SELECT users.id,users.login FROM sessions JOIN users ON users.id=sessions.user_id WHERE token_hash=? AND expires_at>?').bind(await hashToken(token),now()).first()
+ return row&&permitted(env,row.id)?row:null
 }
 async function start(env){
  const state=randomToken(), verifier=randomToken()
@@ -38,6 +40,7 @@ async function callback(req,env,url){
  const pr=await fetch('https://api.github.com/user',{headers:{Authorization:'Bearer '+grant.access_token,Accept:'application/vnd.github+json','User-Agent':'hokkien-explorer'},redirect:'error',signal:AbortSignal.timeout(15000)})
  if(!pr.ok)return json({error:'oauth_profile_failed'},502)
  const p=await pr.json();if(!Number.isSafeInteger(p.id)||typeof p.login!=='string')return json({error:'oauth_profile_invalid'},502)
+ if(!permitted(env,p.id))return json({error:'tester_not_allowed'},403)
  const id='github:'+p.id,token=randomToken(),old=cookie(req,SID)
  await env.DB.batch([
  env.DB.prepare('INSERT INTO users(id,login,created_at) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET login=excluded.login').bind(id,p.login,now()),
@@ -47,7 +50,7 @@ async function callback(req,env,url){
 }
 export async function handle(req,env){
  const url=new URL(req.url),path=url.pathname,method=req.method
- if(!path.startsWith('/api/'))return env.ASSETS.fetch(req)
+ if(path!=='/api'&&!path.startsWith('/api/'))return env.ASSETS.fetch(req)
  if(path==='/api/status'&&method==='GET')return json({login:configured(env),ai:configured(env)&&env.ENABLE_AI==='true',chatgptPlan:false})
  if(!configured(env))return json({error:'service_not_configured'},503)
  if(url.origin!==env.APP_ORIGIN)return json({error:'wrong_origin'},400)
