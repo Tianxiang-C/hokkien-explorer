@@ -5,12 +5,12 @@ import {readGrounding,safeSourceUrl,safeSuggestionUrl} from '../src/web-search.m
 import {questionEvidence,questionTerms,freeStudyPrompt} from '../src/dictionary.mjs'
 import {CONTENT_POLICY} from '../src/content-policy.mjs'
 const request={provider:'gemini',model:'gemini-3.5-flash-lite',key:'test-key-123',prompt:'请核查词汇',history:[]}
-test('web search is opt-in and only supported Gemini with no history',async()=>{
+test('web search is opt-in and only supported models with no history',async()=>{
  const ordinary=await runAI(request,async(url,init)=>{assert.equal(JSON.parse(init.body).tools,undefined);return Response.json({candidates:[{content:{parts:[{text:'answer'}]}}]})})
  assert.equal(ordinary.grounding,undefined)
  assert.throws(()=>validateAI({...request,webSearch:'true'}),/invalid_search_option/)
- assert.throws(()=>validateAI({...request,provider:'deepseek',model:'deepseek-flash',webSearch:true}),/search_requires_supported_gemini/)
- assert.throws(()=>validateAI({...request,webSearch:true,history:[{role:'user',content:'old'},{role:'assistant',content:'old'}]}),/search_requires_supported_gemini/)
+ assert.throws(()=>validateAI({...request,provider:'deepseek',model:'deepseek-v4-pro',webSearch:true}),/search_requires_supported_model/)
+ assert.throws(()=>validateAI({...request,webSearch:true,history:[{role:'user',content:'old'},{role:'assistant',content:'old'}]}),/search_requires_supported_model/)
 })
 test('Gemini search sends actual tool and shared policy, preserves text and provider sources',async()=>{
  const raw='核查结果\n原文保持不变',suggestionHtml='<div><a href="https://www.google.com/search?q=test">test</a></div>'
@@ -34,4 +34,18 @@ test('natural questions retrieve exact segmented or quoted terms, not whole-sent
  assert.deepEqual(questionEvidence(entries,'台湾闽南语如何学习？'),[])
  assert.equal(questionEvidence(entries,'这个词怎么说','知影')[0]?.id,'2')
  assert.match(freeStudyPrompt('思念',entries.slice(0,1)),/词典候选/)
+})
+
+import {readDeepSeekGrounding,citationSegments,DEFAULT_SEARCH_PROVIDER,DEFAULT_SEARCH_MODEL} from '../src/web-search.mjs'
+test('DeepSeek defaults, native server search, and actual citation metadata',async()=>{
+ assert.equal(DEFAULT_SEARCH_PROVIDER,'deepseek');assert.equal(DEFAULT_SEARCH_MODEL,'deepseek-flash')
+ const url='https://sutian.moe.edu.tw/'
+ const msg={content:'𠮷詞。',annotations:[{type:'url_citation',url_citation:{url,title:'詞典',start_index:0,end_index:2}}],server_tool_calls:[{index:0,calls:[{type:'deepseek_web_search',kind:'search',status:'completed',sources:[{type:'url',url,title:'詞典'},{type:'url',url:'javascript:bad',title:'bad'}]}]}]}
+ const out=await runAI({...request,provider:'deepseek',model:'deepseek-flash',webSearch:true},async(u,init)=>{assert.equal(u,'https://api.deepseek.com/chat/completions');const b=JSON.parse(init.body);assert.deepEqual(b.tools,[{type:'deepseek_web_search'}]);assert.deepEqual(b.thinking,{type:'disabled'});assert.equal(b.messages.length,2);assert.ok(b.messages[0].content.includes(CONTENT_POLICY));assert.match(b.messages[0].content,/sutian.moe.edu.tw/);return Response.json({choices:[{message:msg}]})})
+ assert.equal(out.grounding.status,'sources-returned');assert.deepEqual(out.grounding.sources,[{url,title:'詞典'}]);assert.deepEqual(citationSegments(out.text,out.grounding.citations),[{text:'𠮷詞',refs:[1]},{text:'。',refs:[]}])
+})
+test('DeepSeek does not infer actual search from response text, ignores failed results and invalid offsets',()=>{
+ assert.equal(readDeepSeekGrounding({content:'https://example.com'}).status,'unconfirmed')
+ const failed={content:'词',server_tool_calls:[{calls:[{type:'deepseek_web_search',kind:'search',status:'failed',sources:[{type:'url',url:'https://example.com'}]}]}],annotations:[{type:'url_citation',url_citation:{url:'https://example.com',start_index:0,end_index:999}}]}
+ assert.equal(readDeepSeekGrounding(failed).status,'no-sources');assert.deepEqual(readDeepSeekGrounding(failed).sources,[])
 })

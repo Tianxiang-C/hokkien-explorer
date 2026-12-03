@@ -11,3 +11,8 @@
 
 ## 实际验收记录
 - 2026-12-03：a311e7f，Cloudflare build 1dfdeca3-8fec-4e11-b476-2e78fccdf98b success；Python 3/3、JS 57/57、Vite 编译与线上 HTTP smoke 通过。Worker f794800d-8021-4c70-8d24-6cefe2abbdcd 100% 流量。未发真实计费请求；真实 Google 搜索结果、搜索建议兼容性及回答准确性仍需登录验收。
+
+## v0.8.2 DeepSeek 原生联网
+- 用户指定默认使用 DeepSeek。独立联网选择器默认 deepseek-flash，Gemini 保留；普通会话不变。使用现有密钥，无需独立搜索 API。
+- 官方说明：https://api-docs.deepseek.com/zh-cn/guides/web_tools/ ；https://api-docs.deepseek.com/zh-cn/quick_start/pricing/ 。2026-11-13 发布，11-18 12:00 UTC+8 起模型触发的服务端搜索和抓取不再单独计费，结果纳入 Token 计费。直接调用 Search & Fetch API 仍另计费，本项目不使用。
+- Chat Completions：tools=[{type:deepseek_web_search}]，thinking disabled，模型自行决定搜索；仅采集完成的工具来源和实际 annotations 引用，拒绝不安全 URL 与无效偏移；不传历史、不持久化。暂不接入深度思考搜索，以减少延迟和费用。真实账户待验收。

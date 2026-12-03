@@ -5,8 +5,8 @@
 ## 1. 项目与部署
 - 仓库：Tianxiang-C/hokkien-explorer，主分支 main。
 - 产品：闽南语探索 / Hokkien Explorer，以台湾闽南语词汇、例句、复习及 AI 辅助学习为核心。
-- 当前代码及已部署应用版本：v0.8.1（Gemini 联网核查及自然语言词典候选）。
-- 最新功能提交：a311e7f79b15022fd86f2d66e2ac6ae34c67cfed；Cloudflare build 1dfdeca3-8fec-4e11-b476-2e78fccdf98b，2026-12-03 21:29 UTC+8，success。Worker version f794800d-8021-4c70-8d24-6cefe2abbdcd，流量 100%。Python 3/3、JavaScript 57/57、Vite 编译及 HTTP smoke（含联网入口、来源界面文案与版本检查）通过。真实计费账户联网、Google 搜索建议浏览器兼容及回答准确性仍待验收。
+- 当前代码版本：v0.8.2（DeepSeek 原生联网为默认）；上一确认部署 v0.8.1，待构建核验。
+- v0.8.1 功能提交：a311e7f79b15022fd86f2d66e2ac6ae34c67cfed；Cloudflare build 1dfdeca3-8fec-4e11-b476-2e78fccdf98b，2026-12-03 21:29 UTC+8，success。Worker version f794800d-8021-4c70-8d24-6cefe2abbdcd，流量 100%。Python 3/3、JavaScript 57/57、Vite 编译及 HTTP smoke（含联网入口、来源界面文案与版本检查）通过。真实计费账户联网、Google 搜索建议浏览器兼容及回答准确性仍待验收。
 - v0.8.0 功能提交：4e202aa4f0f6502a6d954c4f51a5969d34d34373；Cloudflare build 42e3da20-a329-467f-a555-63ce8d33c9a4，2026-12-03 20:43 UTC+8，success。Worker version 1b26a232-d440-4899-aded-591d20106725，流量 100%。Python 3/3、JavaScript 53/53、Vite 编译和线上 HTTP smoke（含新界面文案、版本及未登录 API）通过。真实登录、付费模型及双设备验收未进行。
 - v0.7.4 功能提交：05f12e3ebe49de219af4c1c39fadb221b1212bcd（v0.7.4）；构建 ID 0fcb6e19-eddf-4ba9-98fb-a21cf957f3bd，2026-12-03 20:32 UTC+8，success。Python 3/3、JavaScript 49/49、Vite 编译、线上 HTTP smoke（含新 JS 版本与文案检查）均通过。实际 Worker version 9c0049b8-b3dd-4b52-8ed5-8ff827896ff2，流量 100%。真实登录后的例句卡片交互仍待用户复验。本次验收未发起模型请求。
 - 此前多会话后端提交 10389a4，v0.7.3 阅读体验提交 0d76525 均已部署。
@@ -19,6 +19,8 @@
 - 独立 staging D1 已执行 0003_ai_conversations.sql，核验表、索引、用户外键 ON DELETE CASCADE；迁移后初始会话数为 0。原有表未修改。文档提交 0ff1be0 的构建 307fb3ac-b45d-4801-92b3-b0aec22facb7、ab674af 的构建 de1c7c5a-48d8-40bd-b1c5-6c99822a48f4 均已核验 success；此次状态文档提交可能另触发构建，不预先声明该构建成功。
 
 ## 2. 已实现与验证状态
+
+- v0.8.2：独立联网核查默认使用 DeepSeek Flash，保留 Gemini 手动切换；复用已有加密密钥或本次临时联网密钥，不改变普通会话模型、不携带历史、不保存核查结果。服务端使用官方 deepseek_web_search 工具，非思考模式；根据实际 server_tool_calls 和 annotations 展示来源及引用角标，无法确认搜索时提示。2026-11-18 起 DeepSeek 服务端搜索/抓取不单独计费，检索结果计入 Token。构建及真实模型验收待核验。
 
 - v0.8.1：自由提问新增默认关闭的 Gemini Google Search 单次联网核查（当前选中 3.5 Flash-Lite 或 3.8 Flash），真实 groundingMetadata 来源、无来源/无搜索证据状态、Google 搜索建议安全展示、明确计费及隐私说明。不携带历史、不自动保存或切换供应商。优先权威词典/学术资料的提示约束；本地词典从整句检索改为引号、指定词及分词精确匹配，候选可手动打开官方词典核查入口。自动测试与线上 HTTP smoke 已通过并部署；实际模型、账户计费及 Google 搜索建议真实展示待验收。尚无权威词典全文自动抓取、独立搜索供应商或 RAG。
 
@@ -62,7 +64,7 @@
 ## 5. 下一阶段（计划，尚未实现）
 1. 验收 v0.7.4 例句卡片、原文折叠和解析失败回退；继续验收：Safari/Edge Markdown、台罗组合声调符号、长回答滚动、登录首屏；分别确认 DeepSeek 和 Gemini 实际模型请求。
 2. 多会话 AI 对话历史：v0.8.0 前端已部署且自动测试通过；接下来进行真实登录、刷新恢复、双设备冲突、断网重试及删除验收；之后优化未发送输入草稿与历史界面。
-3. 优先验收 v0.8.1 联网核查（Google 计费账户、真实来源/建议展示、安全与无结果提示），再接入授权权威词典全文或独立检索工具；学习记录自动同步：本地优先、防抖、断网重试、状态指示、保留 revision 冲突保护；避免数据覆盖。
+3. 优先验收 v0.8.2 DeepSeek 原生联网核查及 v0.8.1 Gemini 可选联网（真实来源、费用、无结果提示及浏览器兼容），再接入授权权威词典全文或独立检索工具；学习记录自动同步：本地优先、防抖、断网重试、状态指示、保留 revision 冲突保护；避免数据覆盖。
 4. 增强自然语言词典关联（简繁转换、短语/多关键词、检索证据来源）；再做真实频率与合法语料资源整合。
 5. 真人音频与听说训练、个性化复习、移动端/PWA 验收及正式发布安全检查。
 
