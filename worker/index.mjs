@@ -3,6 +3,13 @@ import { runAI, validateAI, ProviderError } from './ai.mjs'
 import { randomToken, hashToken, pkceChallenge, cookie, secureCookie, validToken, sameOrigin, json, readBody } from './security.mjs'
 const SID='__Host-hokkien-session', OAUTH='__Host-hokkien-oauth'
 const validIds=new Set(words.map(w=>w.id))
+let manifestPromise=null
+async function knownWordId(id,env){
+ if(validIds.has(id))return true
+ if(typeof id!=='string'||!/^itaigi:[A-Za-z0-9._-]{1,80}$/.test(id)||!env.ASSETS)return false
+ if(!manifestPromise)manifestPromise=(async()=>{const r=await env.ASSETS.fetch(new Request(env.APP_ORIGIN+'/data/itaigi-ids.json'));if(!r.ok)throw Error('manifest_unavailable');const ids=await r.json();if(!Array.isArray(ids)||ids.length>100000||ids.some(x=>typeof x!=='string'||!/^itaigi:[A-Za-z0-9._-]{1,80}$/.test(x)))throw Error('manifest_invalid');return new Set(ids)})().catch(e=>{manifestPromise=null;throw e})
+ return (await manifestPromise).has(id)
+}
 const now=()=>Math.floor(Date.now()/1000)
 const configured=e=>Boolean(e.DB&&e.APP_ORIGIN&&e.GITHUB_CLIENT_ID&&e.GITHUB_CLIENT_SECRET)
 const redirect=(url,cookies=[])=>{const h=new Headers({Location:url,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});for(const c of cookies)h.append('Set-Cookie',c);return new Response(null,{status:302,headers:h})}
@@ -58,7 +65,7 @@ export async function handle(req,env){
  }
  if(path==='/api/bookmarks'&&method==='PUT'){
  const b=await readBody(req)
- if(!validIds.has(b.wordId)||typeof b.present!=='boolean'||!Number.isSafeInteger(b.revision)||b.revision<0)return json({error:'invalid_bookmark'},400)
+ if(!(await knownWordId(b.wordId,env))||typeof b.present!=='boolean'||!Number.isSafeInteger(b.revision)||b.revision<0)return json({error:'invalid_bookmark'},400)
  const row=await env.DB.prepare('INSERT INTO bookmarks(user_id,word_id,present,revision) SELECT ?,?,?,1 WHERE ?=0 ON CONFLICT(user_id,word_id) DO UPDATE SET present=excluded.present,revision=bookmarks.revision+1 WHERE bookmarks.revision=? RETURNING word_id,present,revision').bind(u.id,b.wordId,Number(b.present),b.revision,b.revision).first()
  // Existing revisions > 0 cannot use the insert branch; perform guarded update.
  const updated=row|| (b.revision>0?await env.DB.prepare('UPDATE bookmarks SET present=?,revision=revision+1 WHERE user_id=? AND word_id=? AND revision=? RETURNING word_id,present,revision').bind(Number(b.present),u.id,b.wordId,b.revision).first():null)
