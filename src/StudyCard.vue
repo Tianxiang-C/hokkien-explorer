@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed,ref,watch} from 'vue'
 import {examplesFor} from './examples.mjs'
+import {officialExamplesUrl} from './core.mjs'
 const props=defineProps<{word:any,record:any,localScope:string,disabled?:boolean}>()
 const emit=defineEmits(['rate','note','example-task'])
 const visible=ref(true),note=ref(''),personal=ref('')
@@ -18,7 +19,7 @@ function startPractice(){if(!collected.value.length)return;practice.value=collec
 </script>
 <template>
 <section class="panel">
-<h2>例句与语境</h2>
+<h2>例句与语境</h2><div class="controls"><a :href="officialExamplesUrl(word)" target="_blank" rel="noopener noreferrer">官方词典例句与录音 ↗</a><a href="https://tggl.naer.edu.tw/corpora" target="_blank" rel="noopener noreferrer">真实语料检索 ↗</a></div><p class="muted">官方原文与录音在来源网站查阅；语料库需要自行输入词汇。</p>
 <p class="muted">自编练习例句 · 尚未母语者审校 · 台罗为本调拼写，并非实际连读变调标注。</p>
 <button v-if="items.length" @click="visible=!visible">{{visible?'隐藏译文（练习）':'显示译文'}}</button>
 <article v-for="e in items" :key="e.id" class="example"><small>{{e.topic}} · 自编学习例句</small><p><strong>{{e.han}}</strong></p><p class="roman">{{e.roman}}</p><p v-if="visible">{{e.meaning}}</p><button @click="add(e)" :disabled="disabled||collected.length>=30||collected.some(x=>x.id===e.id)">{{collected.some(x=>x.id===e.id)?'已收藏':'收藏例句'}}</button></article>
@@ -29,7 +30,7 @@ function startPractice(){if(!collected.value.length)return;practice.value=collec
 <button :disabled="disabled" @click="emit('note',{note,personalExample:personal})">保存笔记和自己的例句</button>
 <p class="muted">按账号保存，登录后可手动同步。</p>
 <h3>例句收藏（{{collected.length}} / 30）</h3>
-<article v-for="e in collected" :key="e.id" class="example"><small>{{e.source==='ai-generated'?'AI 生成 · 待核查':e.source==='personal'?'个人例句 · 待核查':'自编学习例句 · 待审校'}}</small><p>{{e.han}}</p><p>{{e.roman}}</p><p>{{e.meaning}}</p><button @click="remove(e.id)" :disabled="disabled">移除</button></article>
+<article v-for="e in collected" :key="e.id" class="example"><small>{{e.source==='ai-generated'?'AI 生成 · 待核查':e.source==='personal'?'个人例句 · 待核查':'自编学习例句 · 待审校'}}</small><p>{{e.han}}</p><p>{{e.roman}}</p><p>{{e.meaning}}</p><p v-if="e.topic">场景：{{e.topic}}</p><p v-if="e.grammar">语法：{{e.grammar}}</p><button @click="remove(e.id)" :disabled="disabled">移除</button></article>
 <label for="example-source">新增例句来源</label><select id="example-source" v-model="source"><option value="ai-generated">AI 生成（待核查）</option><option value="personal">个人记录（待核查）</option></select>
 <label for="example-han">闽南语例句</label><input id="example-han" v-model="han" maxlength="300">
 <label for="example-roman">台罗（可选）</label><input id="example-roman" v-model="roman" maxlength="400">
