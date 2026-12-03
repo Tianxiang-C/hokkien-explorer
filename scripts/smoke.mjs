@@ -15,4 +15,26 @@ const manifest=await (await request('/manifest.webmanifest')).json();assert.equa
 for(const icon of manifest.icons){const r=await request('/'+icon.src);assert.equal(r.status,200);assert.equal(Buffer.from(await r.arrayBuffer()).subarray(1,4).toString(),'PNG')}
 const sw=await request('/sw.js');assert.equal(sw.status,200);assert.match(await sw.text(),/relative\.startsWith\('api\/'\)/)
 assert.equal((await request('/api/bookmarks')).status,expectedLogin?401:503)
+
+if(expectedLogin){
+ for(const path of ['/api/study','/api/keys'])assert.equal((await request(path)).status,401)
+ const me=await request('/api/me');assert.equal(me.status,200);assert.deepEqual(await me.json(),{user:null})
+ const auth=await request('/api/auth/start');assert.equal(auth.status,302)
+ const location=new URL(auth.headers.get('location'))
+ assert.equal(location.origin,'https://github.com')
+ assert.equal(location.pathname,'/login/oauth/authorize')
+ assert.equal(location.searchParams.get('redirect_uri'),new URL('/api/auth/callback',base).href)
+ assert.ok(Boolean(location.searchParams.get('client_id')),'OAuth client ID missing')
+ assert.equal(location.searchParams.get('code_challenge_method'),'S256')
+ assert.ok(/^[A-Za-z0-9_-]{43}$/.test(location.searchParams.get('code_challenge')||''),'PKCE challenge invalid')
+ assert.ok(/^[a-f0-9]{64}$/.test(location.searchParams.get('state')||''),'OAuth state invalid')
+ const sessionCookie=auth.headers.get('set-cookie')||''
+ for(const flag of ['__Host-hokkien-oauth=','Secure','HttpOnly','SameSite=Lax','Path=/'])assert.ok(sessionCookie.includes(flag),'OAuth cookie security flag missing')
+ assert.match(auth.headers.get('cache-control')||'',/no-store/)
+ assert.equal((await request('/api/auth/callback?state=invalid&code=invalid')).status,400)
+ const foreign=await fetch(new URL('/api/study',base),{method:'PUT',headers:{Origin:'https://example.invalid','Content-Type':'application/json'},body:'{}',redirect:'manual',signal:AbortSignal.timeout(10000)})
+ assert.equal(foreign.status,403)
+ console.log('OAuth entry, PKCE, cookie flags, invalid callback and unauthenticated access checks passed; interactive GitHub login still requires a tester.')
+}
+
 console.log('HTTP smoke checks passed:',data.count,'dictionary entries, assets, PWA and unauthenticated API')
