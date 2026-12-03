@@ -1,6 +1,7 @@
 import {CONTENT_POLICY} from '../src/content-policy.mjs'
 // Explicit provider adapters. Keys may come from the encrypted vault.
 import {validateHistory} from '../src/conversation.mjs'
+import {supportsWebSearch,SEARCH_INSTRUCTION,readGrounding} from '../src/web-search.mjs'
 export class ProviderError extends Error {
  constructor(code,status=502){super(code);this.code=code;this.status=status}
 }
@@ -9,12 +10,14 @@ const configs={
  gemini:{url:'https://generativelanguage.googleapis.com/v1beta/models/',models:['gemini-3.5-flash-lite','gemini-3.8-flash','gemini-2.5-flash','gemini-2.5-pro','gemini-2.5-flash-lite','gemini-3-flash-preview'],type:'gemini'},
  'openai-api':{url:'https://api.openai.com/v1/responses',models:['gpt-5-mini','gpt-5','gpt-4.1-mini','gpt-4.1'],type:'responses'}
 }
-export function validateAI({provider,model,key,prompt,history}={}){
+export function validateAI({provider,model,key,prompt,history,webSearch}={}){
  if(!Object.hasOwn(configs,provider))throw new ProviderError('provider_unavailable',400)
  const c=configs[provider]
  if(!c.models.includes(model))throw new ProviderError('model_not_allowlisted',400)
  if(typeof key!=='string'||key.length<8||key.length>512||/\s/.test(key))throw new ProviderError('invalid_key',400)
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>6000)throw new ProviderError('invalid_prompt',400)
+ if(webSearch!==undefined&&typeof webSearch!=='boolean')throw new ProviderError('invalid_search_option',400)
+ if(webSearch&&(!supportsWebSearch(provider,model)||history!==undefined&&(!Array.isArray(history)||history.length)))throw new ProviderError('search_requires_supported_gemini',400)
  try{validateHistory(history)}catch{throw new ProviderError('invalid_history',400)}
  return c
 }
@@ -25,7 +28,8 @@ export async function runAI(input,fetcher=fetch){
  let url=c.url, headers={'Content-Type':'application/json'}, body
  if(c.type==='gemini'){
   url+=encodeURIComponent(model)+':generateContent';headers['x-goog-api-key']=key
-  body={systemInstruction:{parts:[{text:instruction}]},contents:turns.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{maxOutputTokens:1800}}
+  body={systemInstruction:{parts:[{text:instruction+(input.webSearch?'\n'+SEARCH_INSTRUCTION:'')}]},contents:turns.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{maxOutputTokens:1800}}
+  if(input.webSearch)body.tools=[{google_search:{}}]
  }else{
   headers.Authorization='Bearer '+key
   body=c.type==='chat'?{model,messages:[{role:'system',content:instruction},...turns],max_tokens:1800,stream:false}:{model,instructions:instruction,input:turns,max_output_tokens:1800,store:false}
@@ -51,5 +55,10 @@ export async function runAI(input,fetcher=fetch){
  try{data=await response.json()}catch{throw new ProviderError('invalid_provider_response')}
  const text=c.type==='chat'?data.choices?.[0]?.message?.content:c.type==='gemini'?data.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text??'').join(''):data.output?.filter(x=>x.type==='message').flatMap(x=>x.content??[]).filter(x=>x.type==='output_text').map(x=>x.text).join('')
  if(typeof text!=='string'||!text.trim())throw new ProviderError('empty_provider_response')
+ if(input.webSearch){
+  if(text.length>24000)throw new ProviderError('grounding_response_too_large')
+  let grounding;try{grounding=readGrounding(data.candidates?.[0])}catch{throw new ProviderError('grounding_response_too_large')}
+  return {provider:input.provider,model,text,grounding}
+ }
  return {provider:input.provider,model,text:text.slice(0,24000)}
 }

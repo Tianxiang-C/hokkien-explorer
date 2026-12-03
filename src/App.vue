@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted, nextTick } from 'vue'
 import { words, searchWords, providers, tasks, buildPrompt, dictionaryUrl } from './core.mjs'
-import {validateDataset,unifiedSearch,freeStudyPrompt} from './dictionary.mjs'
+import {validateDataset,unifiedSearch,freeStudyPrompt,questionEvidence} from './dictionary.mjs'
 import StudyCard from './StudyCard.vue'
 import MarkdownAnswer from './MarkdownAnswer.vue'
+import GroundingAnswer from './GroundingAnswer.vue'
+import {supportsWebSearch} from './web-search.mjs'
 import {boundedHistory} from './conversation.mjs'
 import {MAX_TURNS} from './conversation-store.mjs'
 import {makeDraft,storeDraft,removeDraft,loadDrafts,canAppend,uploadDraft} from './chat-sync.mjs'
@@ -17,7 +19,7 @@ const selected=ref(words[0]), provider=ref('deepseek'), task=ref(tasks[0]), ques
 const notice=ref('')
 const pages=[{id:'explore',label:'探索',hint:'查词与语境'},{id:'learn',label:'学习',hint:'进度与复习'},{id:'library',label:'我的',hint:'收藏与笔记'},{id:'ai',label:'AI',hint:'对话与解析'}]
 const page=ref('explore'), detailSection=ref('examples'), reviewRevealed=ref(false)
-async function navigate(id:string,anchor?:string){page.value=id;await nextTick();if(anchor)document.getElementById(anchor)?.scrollIntoView({block:'start',behavior:'smooth'})}
+async function navigate(id:string,anchor?:string){if(id!=='ai')groundedReply.value=null;page.value=id;await nextTick();if(anchor)document.getElementById(anchor)?.scrollIntoView({block:'start',behavior:'smooth'})}
 function exploreSelected(section='examples'){detailSection.value=section;void navigate('explore','word-detail')}
 function openAI(mode=aiMode.value){if(aiBusy.value)return false;if(aiMode.value!==mode){if(!resetConversation())return false;aiMode.value=mode}void navigate('ai','ai-workspace');return true}
 function askSearch(){if(aiBusy.value||!openAI('free'))return;freeLookup.value=query.value.trim();question.value='「'+freeLookup.value+'」用台湾闽南语怎么表达？请解释自然用法。'}
@@ -33,10 +35,12 @@ const turns=ref<any[]>([]), vaultEnabled=ref(false), savedProviders=ref<string[]
 const replyViews=computed(()=>turns.value.map((turn,i)=>exampleReplyView(turn,turns.value[i-1])))
 const providerReady=computed(()=>savedProviders.value.includes(provider.value))
 const chatList=ref<any[]>([]), chatDrafts=ref<any[]>([]), chatId=ref(''), chatRevision=ref(0), chatTitle=ref(''), pendingChat=ref<any>(null), pendingDurable=ref(true), chatStatus=ref(''), chatListError=ref(''), historyOpen=ref(true)
+const groundedReply=ref<any>(null), webSearchOpen=ref(false), searchBusy=ref(false)
+const canWebSearch=computed(()=>!!account.value&&aiEnabled.value&&supportsWebSearch(provider.value,model.value)&&!!(apiKey.value||providerReady.value)&&!aiBusy.value&&aiMode.value==='free'&&!!question.value.trim())
 const canSend=computed(()=>pendingDurable.value&&!pendingChat.value&&turns.value.length<MAX_TURNS&&!!account.value&&aiEnabled.value&&!!model.value&&(!!apiKey.value||providerReady.value)&&!aiBusy.value&&(aiMode.value==='word'||!!question.value.trim()))
-const aiErrorText=computed(()=>({provider_auth_failed:'API Key 无效或无权访问所选模型，请检查服务设置。',provider_rate_limited:'供应商限额已达，请稍后重试或手动更换模型。',provider_billing_required:'供应商余额或计费状态异常。',provider_request_failed:'供应商拒绝请求，请检查模型可用性。',upstream_unreachable:'无法连接模型服务，请重试。',upstream_timeout:'模型服务响应超时，请稍后重试。',provider_redirect_blocked:'供应商返回了重定向，本站为保护密钥已阻止请求转发。',provider_model_unavailable:'当前模型不存在或此 API 项目无权访问，请选择其他可用模型。',provider_region_unavailable:'供应商不支持当前服务出口地区，请手动切换供应商。',provider_temporarily_unavailable:'模型服务暂时不可用，请稍后重试。',key_decryption_failed:'已存密钥无法解密，请重新配置。',key_not_saved:'请先配置 API Key。',app_rate_limited:'已达到本站每小时 20 次请求上限。',empty_provider_response:'模型没有返回有效文本，请重试。',invalid_key:'API Key 格式不正确。'} as Record<string,string>)[aiError.value]|| (aiError.value?'AI 请求失败（'+aiError.value+'）':''))
+const aiErrorText=computed(()=>({provider_auth_failed:'API Key 无效或无权访问所选模型，请检查服务设置。',provider_rate_limited:'供应商限额已达，请稍后重试。Gemini 联网可能需要已启用计费的 API 项目。',search_requires_supported_gemini:'联网核查需要支持 Google Search 的 Gemini 模型，且不能携带历史。',invalid_search_option:'联网选项无效。',grounding_response_too_large:'联网返回超过安全显示限制，请缩短问题。',provider_billing_required:'供应商余额或计费状态异常。',provider_request_failed:'供应商拒绝请求，请检查模型可用性。',upstream_unreachable:'无法连接模型服务，请重试。',upstream_timeout:'模型服务响应超时，请稍后重试。',provider_redirect_blocked:'供应商返回了重定向，本站为保护密钥已阻止请求转发。',provider_model_unavailable:'当前模型不存在或此 API 项目无权访问，请选择其他可用模型。',provider_region_unavailable:'供应商不支持当前服务出口地区，请手动切换供应商。',provider_temporarily_unavailable:'模型服务暂时不可用，请稍后重试。',key_decryption_failed:'已存密钥无法解密，请重新配置。',key_not_saved:'请先配置 API Key。',app_rate_limited:'已达到本站每小时 20 次请求上限。',empty_provider_response:'模型没有返回有效文本，请重试。',invalid_key:'API Key 格式不正确。'} as Record<string,string>)[aiError.value]|| (aiError.value?'AI 请求失败（'+aiError.value+'）':''))
 function mayLeaveChat(){if(aiBusy.value)return false;if(!pendingDurable.value){notice.value='当前回答尚未保存到本机或云端，请先重试保存或导出。';return false}return !question.value.trim()||window.confirm('当前未发送的问题尚未保存，确定切换会话？')}
-function clearChat(){chatId.value='';chatRevision.value=0;chatTitle.value='';pendingChat.value=null;pendingDurable.value=true;chatStatus.value='';turns.value=[];answer.value='';pastedExamples.value='';aiError.value='';question.value='';freeLookup.value=''}
+function clearChat(){groundedReply.value=null;webSearchOpen.value=false;chatId.value='';chatRevision.value=0;chatTitle.value='';pendingChat.value=null;pendingDurable.value=true;chatStatus.value='';turns.value=[];answer.value='';pastedExamples.value='';aiError.value='';question.value='';freeLookup.value=''}
 function resetConversation(){if(!mayLeaveChat())return false;clearChat();return true}
 function changeProvider(event:Event){const el=event.target as HTMLSelectElement;const p=el.value;if(p===provider.value)return;if(!resetConversation()){el.value=provider.value;return}provider.value=p}
 function readChatDrafts(){if(!account.value)return;try{const d=loadDrafts(localStorage,account.value.id);chatDrafts.value=d.drafts;if(d.invalid)chatListError.value='部分本地草稿无法读取，原始记录未删除。'}catch{chatListError.value='无法读取本地草稿。'}}
@@ -71,7 +75,7 @@ async function copyReply(text:string){try{await navigator.clipboard.writeText(te
 async function loadKeys(){const d=await api('keys');vaultEnabled.value=d.enabled;savedProviders.value=d.providers}
 async function storeKey(){if(!vaultEnabled.value||!apiKey.value||aiBusy.value)return;aiBusy.value=true;try{await api('keys','PUT',{provider:provider.value,key:apiKey.value});await loadKeys();notice.value='密钥已加密保存。';apiKey.value=''}catch{notice.value='密钥保存失败。'}finally{aiBusy.value=false}}
 async function removeKey(){if(aiBusy.value)return;aiBusy.value=true;try{await api('keys','DELETE',{provider:provider.value});await loadKeys();notice.value='已移除云端密钥。'}catch{notice.value='移除失败。'}finally{aiBusy.value=false}}
-watch(provider,p=>{model.value=modelOptions[p]?.[0]||'';apiKey.value=''},{flush:'sync'})
+watch(provider,p=>{model.value=modelOptions[p]?.[0]||'';apiKey.value='';groundedReply.value=null},{flush:'sync'})
 async function api(path:string,method='GET',body?:unknown){
  const r=await fetch('/api/'+path,{method,credentials:'same-origin',cache:'no-store',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)})
  const data=await r.json();if(!r.ok)throw new Error(data.error||'request_failed');return data
@@ -91,6 +95,7 @@ async function setCloud(id:string,present:boolean){
 async function mergeGuest(){if(!account.value||!cloudReady.value||busy.value)return;busy.value=true;try{await refreshCloud();for(const id of saved.value){if(!cloudRows.value[id]?.present)await setCloud(id,true)}notice.value='已将当前浏览器的收藏合并到云端。'}catch{notice.value='合并未全部完成，请刷新云端收藏后重试。';try{await refreshCloud()}catch{}}finally{busy.value=false}}
 async function submitAI(){
  if(!canSend.value)return
+ groundedReply.value=null
  const userText=question.value.trim()||(aiMode.value==='word'?task.value:'')
  const request={provider:provider.value,model:model.value,key:apiKey.value,useSavedKey:!apiKey.value,prompt:prompt.value,history:boundedHistory(turns.value)}
  if(!canAppend(turns.value,request.prompt,userText)){chatStatus.value='当前会话容量或问题长度已达限制，请新建会话或缩短问题。';return}
@@ -99,6 +104,13 @@ async function submitAI(){
  catch(e){aiError.value=e instanceof Error?e.message:'request_failed'}finally{apiKey.value='';aiBusy.value=false}
 }
 
+async function submitWebSearch(){
+ if(!canWebSearch.value)return
+ aiBusy.value=true;searchBusy.value=true;groundedReply.value=null;aiError.value=''
+ const q=question.value.trim(),request={provider:provider.value,model:model.value,key:apiKey.value,useSavedKey:!apiKey.value,prompt:freeStudyPrompt(q,questionEvidence(allWords.value,q,freeLookup.value)),history:[],webSearch:true}
+ try{const d=await api('ai','POST',request);if(!d.grounding)throw Error('invalid_provider_response');if(page.value!=='ai')return;groundedReply.value=d;await nextTick();document.getElementById('grounding-answer')?.scrollIntoView({block:'start',behavior:'smooth'})}
+ catch(e){aiError.value=e instanceof Error?e.message:'request_failed'}finally{apiKey.value='';searchBusy.value=false;aiBusy.value=false}
+}
 const extended=ref<any[]>([]), dictionaryState=ref('idle'), aiMode=ref('free'), freeLookup=ref('')
 let dictionaryLoad:Promise<void>|null=null
 async function loadDictionary(){if(dictionaryState.value==='ready')return;if(dictionaryLoad)return dictionaryLoad;dictionaryState.value='loading';dictionaryLoad=(async()=>{try{const r=await fetch(import.meta.env.BASE_URL+'data/itaigi.json');if(!r.ok)throw Error('unavailable');extended.value=validateDataset(await r.json()).entries;dictionaryState.value='ready'}catch{dictionaryState.value='error'}finally{dictionaryLoad=null}})();return dictionaryLoad}
@@ -176,7 +188,8 @@ watch(saved,v=>{try{localStorage.setItem(storageKey,JSON.stringify(v))}catch{not
 const categories=['全部','基础词汇','未分级',...new Set(words.map(w=>w.category))]
 const activeSaved=computed(()=>account.value?Object.entries(cloudRows.value).filter(([,r])=>r.present===1).map(([id])=>id):saved.value)
 const results=computed(()=>unifiedSearch(allWords.value,query.value,{category:category.value,savedIds:onlySaved.value?activeSaved.value:null}))
-const prompt=computed(()=>aiMode.value==='free'?freeStudyPrompt(question.value,unifiedSearch(allWords.value,freeLookup.value||question.value,{limit:6})):buildPrompt(selected.value,task.value,question.value))
+const localEvidence=computed(()=>aiMode.value==='free'?questionEvidence(allWords.value,question.value,freeLookup.value):[])
+const prompt=computed(()=>aiMode.value==='free'?freeStudyPrompt(question.value,localEvidence.value):buildPrompt(selected.value,task.value,question.value))
 const currentProvider=computed(()=>providers.find(p=>p.id===provider.value))
 async function toggle(){const id=selected.value.id;if(!account.value){saved.value=saved.value.includes(id)?saved.value.filter(x=>x!==id):[...saved.value,id];return}if(busy.value||!cloudReady.value)return;busy.value=true;try{await setCloud(id,!activeSaved.value.includes(id))}catch{notice.value='同步失败或发生版本冲突，请重试。';try{await refreshCloud()}catch{}}finally{busy.value=false}}
 function random(){const pool=results.value.filter(w=>w.id!==selected.value.id);if(pool.length)choose(pool[Math.floor(Math.random()*pool.length)])}
@@ -185,7 +198,7 @@ function exportSaved(){const blob=new Blob([JSON.stringify({version:1,bookmarks:
 onMounted(()=>{window.addEventListener('beforeunload',e=>{if(aiBusy.value||!pendingDurable.value||question.value.trim()){e.preventDefault();e.returnValue=''}})})
 </script>
 <template>
-<header><div><small>HOKKIEN EXPLORER · v0.8.0 开发预览</small><h1>闽南语探索</h1><p>从一个词开始，理解一种语言。</p></div><div class="account"><template v-if="account"><strong>{{account.login}}</strong><br><small>{{cloudReady?'云端收藏':'云端收藏未加载'}}</small><br><button @click="logout" :disabled="aiBusy">退出</button></template><template v-else>游客模式<br><a v-if="loginEnabled" href="/api/auth/start">GitHub 登录</a><small v-else>云端登录未配置</small></template></div></header>
+<header><div><small>HOKKIEN EXPLORER · v0.8.1 开发预览</small><h1>闽南语探索</h1><p>从一个词开始，理解一种语言。</p></div><div class="account"><template v-if="account"><strong>{{account.login}}</strong><br><small>{{cloudReady?'云端收藏':'云端收藏未加载'}}</small><br><button @click="logout" :disabled="aiBusy">退出</button></template><template v-else>游客模式<br><a v-if="loginEnabled" href="/api/auth/start">GitHub 登录</a><small v-else>云端登录未配置</small></template></div></header>
 <main>
 <nav class="workspace-nav" aria-label="学习工作台"><button v-for="p in pages" :key="p.id" :class="{active:page===p.id}" :aria-current="page===p.id?'page':undefined" @click="navigate(p.id)"><strong>{{p.label}}</strong><small>{{p.hint}}</small></button></nav>
 <div class="workspace-intro"><p>台湾闽南语 · 词典与学习工作台</p><div class="quick-actions"><button @click="selectNext" :disabled="!next||aiBusy">继续学习</button><button @click="navigate('explore');random()" :disabled="aiBusy||results.length<2">随机探索</button><button @click="openLibrary()">我的收藏</button><button @click="openAI()">AI 帮我学</button></div></div>
@@ -243,6 +256,12 @@ onMounted(()=>{window.addEventListener('beforeunload',e=>{if(aiBusy.value||!pend
 <div class="reply-actions"><button class="text-button" @click="copyReply(replyViews[i].kind==='examples'?formatExampleReply(replyViews[i].examples):turn.content)">复制回答</button><button v-if="aiMode==='word'" class="text-button" @click="saveAIToNote(replyViews[i].kind==='examples'?formatExampleReply(replyViews[i].examples):turn.content)" :disabled="studySyncBusy||aiBusy">加入词条笔记</button></div>
 </template></div>
 <p v-if="aiBusy" class="muted" role="status">处理中…</p><p v-if="turns.length>=MAX_TURNS" class="muted">已达本会话上限，请新建会话继续。</p></div>
-<div class="chat-composer"><template v-if="aiMode==='word'"><label for="task">学习任务</label><select id="task" v-model="task" :disabled="aiBusy"><option v-for="t in tasks" :key="t">{{t}}</option></select></template><label for="question">{{aiMode==='free'?'输入问题':'补充问题（可选）'}}</label><textarea id="question" v-model="question" @input="freeLookup=''" @keydown.ctrl.enter.prevent="submitAI" @keydown.meta.enter.prevent="submitAI" maxlength="2000" rows="3" placeholder="输入问题，继续学习…" :disabled="aiBusy"></textarea><div class="controls"><small>发送问题、相关词典资料及近期对话，可能产生 API 费用。</small><button class="primary" @click="submitAI" :disabled="!canSend">{{aiBusy?'请求中…':'发送 ↑'}}</button></div><p v-if="aiErrorText" role="alert" class="ai-error">{{aiErrorText}}</p></div>
-<details class="disclosure external-tools"><summary>备用工具 · 外部 ChatGPT</summary><p class="muted">仅在需要时手动使用，不属于站内模型对话。ChatGPT 订阅直接授权尚未实现。</p><label for="prompt">完整学习提示</label><textarea id="prompt" :value="prompt" readonly rows="6"></textarea><div class="controls actions"><button @click="copy" :disabled="aiMode==='free'&&!question.trim()">复制提示</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">打开 ChatGPT ↗</a></div><template v-if="aiMode==='word'&&task==='生成例句与逐句解析'"><label for="paste-examples">导入外部 AI 返回的例句 JSON</label><textarea id="paste-examples" v-model="pastedExamples" maxlength="24000" rows="3" :disabled="aiBusy"></textarea><p v-if="pastedExamples&&!pastedCandidates.length">没有识别到有效例句，请检查 JSON 格式。</p><ExampleCards v-if="pastedCandidates.length" :examples="pastedCandidates" :saved="selectedRecord?.savedExamples||[]" :disabled="studySyncBusy||aiBusy" @collect="collectGenerated" /></template></details></section></main><footer><details class="disclosure"><summary>关于本工具与数据说明</summary><p>台湾闽南语核心示例词与独立扩展词典；暂无真实词频排序。真人录音可通过官方词典查阅。支持 PWA 安装；离线重开默认游客模式。游客资料保存在当前浏览器，登录后可同步；AI Key 可选择加密保存（服务启用时）。</p></details><small>闽南语探索 · 开源开发预览 v0.8.0</small></footer>
+<div class="chat-composer"><template v-if="aiMode==='word'"><label for="task">学习任务</label><select id="task" v-model="task" :disabled="aiBusy"><option v-for="t in tasks" :key="t">{{t}}</option></select></template><label for="question">{{aiMode==='free'?'输入问题':'补充问题（可选）'}}</label><textarea id="question" v-model="question" @input="freeLookup=''" @keydown.ctrl.enter.prevent="submitAI" @keydown.meta.enter.prevent="submitAI" maxlength="2000" rows="3" placeholder="输入问题，继续学习…" :disabled="aiBusy"></textarea><div class="controls"><small>发送问题、相关词典资料及近期对话，可能产生 API 费用。</small><button class="primary" @click="submitAI" :disabled="!canSend">{{aiBusy?'请求中…':'发送 ↑'}}</button></div><template v-if="aiMode==='free'">
+ <details v-if="localEvidence.length" class="disclosure local-evidence"><summary>本地词典候选（{{localEvidence.length}}）</summary><p class="muted">关键词匹配，仅供模型参考，不等同已核实释义。</p><article v-for="w in localEvidence" :key="w.id" class="example"><strong>{{w.traditional||w.roman}}</strong> <span class="roman">{{w.roman}}</span><p>{{w.meaning}}</p><a :href="dictionaryUrl(w)" target="_blank" rel="noopener noreferrer">官方词典核查入口（未自动查阅） ↗</a></article></details>
+ <div class="web-search-options"><button class="text-button" @click="webSearchOpen=!webSearchOpen" :aria-expanded="webSearchOpen" :disabled="aiBusy">{{webSearchOpen?'收起联网核查':'联网核查 · Google Search'}}</button><small v-if="!webSearchOpen">默认不联网</small>
+ <div v-if="webSearchOpen"><p class="muted">单次核查：优先查找权威词典及语言研究资料；不携带历史，不保存结果。Gemini 3.x 联网通常需要启用计费，可能产生额外费用。Google 可能保留本次请求及输出 30 天。</p><p v-if="!supportsWebSearch(provider,model)" class="muted">请在模型设置中手动选择支持的 Gemini 模型；不会自动切换供应商。</p><div class="controls actions"><button class="primary" @click="submitWebSearch" :disabled="!canWebSearch">{{searchBusy?'联网核查中…':'联网核查（可能计费）'}}</button><a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener noreferrer">官方计费说明 ↗</a><a href="https://sutian.moe.edu.tw/" target="_blank" rel="noopener noreferrer">官方词典 ↗</a></div></div></div>
+</template>
+<p v-if="aiErrorText" role="alert" class="ai-error">{{aiErrorText}}</p></div>
+<div v-if="groundedReply" id="grounding-answer"><div class="controls"><strong>本次独立核查</strong><button @click="groundedReply=null" :disabled="aiBusy">清除核查结果</button></div><GroundingAnswer :reply="groundedReply" /></div>
+<details class="disclosure external-tools"><summary>备用工具 · 外部 ChatGPT</summary><p class="muted">仅在需要时手动使用，不属于站内模型对话。ChatGPT 订阅直接授权尚未实现。</p><label for="prompt">完整学习提示</label><textarea id="prompt" :value="prompt" readonly rows="6"></textarea><div class="controls actions"><button @click="copy" :disabled="aiMode==='free'&&!question.trim()">复制提示</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">打开 ChatGPT ↗</a></div><template v-if="aiMode==='word'&&task==='生成例句与逐句解析'"><label for="paste-examples">导入外部 AI 返回的例句 JSON</label><textarea id="paste-examples" v-model="pastedExamples" maxlength="24000" rows="3" :disabled="aiBusy"></textarea><p v-if="pastedExamples&&!pastedCandidates.length">没有识别到有效例句，请检查 JSON 格式。</p><ExampleCards v-if="pastedCandidates.length" :examples="pastedCandidates" :saved="selectedRecord?.savedExamples||[]" :disabled="studySyncBusy||aiBusy" @collect="collectGenerated" /></template></details></section></main><footer><details class="disclosure"><summary>关于本工具与数据说明</summary><p>台湾闽南语核心示例词与独立扩展词典；暂无真实词频排序。真人录音可通过官方词典查阅。支持 PWA 安装；离线重开默认游客模式。游客资料保存在当前浏览器，登录后可同步；AI Key 可选择加密保存（服务启用时）。</p></details><small>闽南语探索 · 开源开发预览 v0.8.1</small></footer>
 </template>
