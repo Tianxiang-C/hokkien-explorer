@@ -18,3 +18,11 @@ jobs:
       - run: python3 scripts/import_dictionary.py
       - run: npm test
       - run: npm run build
+      - name: Check Worker bundle and local HTTP smoke test
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 deploy --dry-run --outdir /tmp/hokkien-worker
+          npx --yes wrangler@4 dev --local --port 8787 > /tmp/hokkien-wrangler.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; tail -n 80 /tmp/hokkien-wrangler.log' EXIT
+          node scripts/smoke.mjs http://127.0.0.1:8787
