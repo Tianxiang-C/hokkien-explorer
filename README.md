@@ -43,3 +43,7 @@ npm run build
 - [Cloudflare 开发部署说明](docs/cloudflare-setup.md)
 
 代码与第三方词典、音频的授权分别管理。游客模式不要求登录。云端 AI 启用后，API Key 可仅用于当前请求，也可在配置独立主密钥后选择 AES-GCM 加密存储；不要将任何真实凭据提交至仓库。当前没有生产部署。
+
+## 测试环境部署
+
+使用 GitHub Actions 的 **Deploy staging** 手动工作流。先部署无登录的游客测试版，再配置独立 D1、GitHub OAuth 和测试账号白名单，最后启用真实 AI。详见 [Cloudflare 分阶段部署说明](docs/cloudflare-setup.md)。当前没有已确认的线上地址；推送代码不会自动部署。
