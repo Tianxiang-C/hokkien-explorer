@@ -1,3 +1,5 @@
+import {seal,unseal,validMaster,validKey,supportedProvider} from './vault.mjs'
+import {cleanRecord} from '../src/record.mjs'
 import { words } from '../src/core.mjs'
 import { runAI, validateAI, ProviderError } from './ai.mjs'
 import { randomToken, hashToken, pkceChallenge, cookie, secureCookie, validToken, sameOrigin, json, readBody } from './security.mjs'
@@ -72,13 +74,47 @@ export async function handle(req,env){
  if(!updated)return json({error:'revision_conflict'},409)
  return json({bookmark:updated})
  }
+ if(path==='/api/study'&&method==='GET'){
+ const r=await env.DB.prepare('SELECT word_id,payload,revision FROM study_records WHERE user_id=?').bind(u.id).all()
+ return json({records:r.results.map(x=>({wordId:x.word_id,record:JSON.parse(x.payload),revision:x.revision}))})
+ }
+ if(path==='/api/study'&&method==='PUT'){
+ const b=await readBody(req,48000)
+ if(!(await knownWordId(b.wordId,env))||!Number.isSafeInteger(b.revision)||b.revision<0)return json({error:'invalid_study_record'},400)
+ let payload;try{payload=JSON.stringify(cleanRecord(b.record))}catch{return json({error:'invalid_study_record'},400)}
+ if(new TextEncoder().encode(payload).length>36000)return json({error:'record_too_large'},400)
+ const row=b.revision===0?await env.DB.prepare('INSERT INTO study_records(user_id,word_id,payload,revision) VALUES(?,?,?,1) ON CONFLICT DO NOTHING RETURNING revision').bind(u.id,b.wordId,payload).first():await env.DB.prepare('UPDATE study_records SET payload=?,revision=revision+1 WHERE user_id=? AND word_id=? AND revision=? RETURNING revision').bind(payload,u.id,b.wordId,b.revision).first()
+ return row?json({wordId:b.wordId,record:JSON.parse(payload),revision:row.revision}):json({error:'revision_conflict'},409)
+ }
+ if(path==='/api/keys'&&method==='GET'){
+ if(!validMaster(env.VAULT_MASTER_KEY))return json({enabled:false,providers:[]})
+ const r=await env.DB.prepare('SELECT provider FROM provider_keys WHERE user_id=?').bind(u.id).all()
+ return json({enabled:true,providers:r.results.map(x=>x.provider)})
+ }
+ if(path==='/api/keys'&&['PUT','DELETE'].includes(method)){
+ const b=await readBody(req)
+ if(!supportedProvider(b.provider))return json({error:'provider_unavailable'},400)
+ if(method==='DELETE'){await env.DB.prepare('DELETE FROM provider_keys WHERE user_id=? AND provider=?').bind(u.id,b.provider).run();return json({ok:true})}
+ if(!validMaster(env.VAULT_MASTER_KEY))return json({error:'vault_not_configured'},503)
+ if(!validKey(b.key))return json({error:'invalid_key'},400)
+ const encrypted=await seal(env.VAULT_MASTER_KEY,u.id,b.provider,b.key)
+ await env.DB.prepare('INSERT INTO provider_keys(user_id,provider,ciphertext,iv) VALUES(?,?,?,?) ON CONFLICT(user_id,provider) DO UPDATE SET ciphertext=excluded.ciphertext,iv=excluded.iv').bind(u.id,b.provider,encrypted.ciphertext,encrypted.iv).run()
+ return json({ok:true})
+ }
  if(path==='/api/account'&&method==='DELETE'){
  await env.DB.prepare('DELETE FROM users WHERE id=?').bind(u.id).run()
  const r=json({ok:true});r.headers.append('Set-Cookie',secureCookie(SID,'',0));return r
  }
  if(path==='/api/ai'&&method==='POST'){
  if(env.ENABLE_AI!=='true')return json({error:'ai_disabled'},503)
- const b=await readBody(req,16000);validateAI(b)
+ const b=await readBody(req,48000)
+ if(!b.key&&b.useSavedKey===true){
+ if(!supportedProvider(b.provider)||!validMaster(env.VAULT_MASTER_KEY))return json({error:'vault_not_configured'},503)
+ const row=await env.DB.prepare('SELECT ciphertext,iv FROM provider_keys WHERE user_id=? AND provider=?').bind(u.id,b.provider).first()
+ if(!row)return json({error:'key_not_saved'},400)
+ try{b.key=await unseal(env.VAULT_MASTER_KEY,u.id,b.provider,row)}catch{return json({error:'key_decryption_failed'},503)}
+ }
+ validateAI(b)
  const bucket=Math.floor(now()/3600)
  const quota=await env.DB.prepare('INSERT INTO ai_rate(user_id,bucket,count) VALUES(?,?,1) ON CONFLICT(user_id,bucket) DO UPDATE SET count=count+1 WHERE count<20 RETURNING count').bind(u.id,bucket).first()
  if(!quota)return json({error:'app_rate_limited'},429)
