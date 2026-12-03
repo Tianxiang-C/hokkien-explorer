@@ -1,39 +1,64 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, onMounted } from 'vue'
 import { words, searchWords, providers, tasks, buildPrompt } from './core.mjs'
 const query=ref(''), category=ref('全部'), onlySaved=ref(false)
 const selected=ref(words[0]), provider=ref('chatgpt-plan'), task=ref(tasks[0]), question=ref('')
 const notice=ref('')
+const account=ref<{id:string,login:string}|null>(null), loginEnabled=ref(false), aiEnabled=ref(false)
+const cloudRows=ref<Record<string,{present:number,revision:number}>>({})
+const busy=ref(false), cloudReady=ref(false), aiBusy=ref(false), answer=ref(''), aiError=ref(''), apiKey=ref(''), model=ref('')
+const modelOptions:Record<string,string[]>={deepseek:['deepseek-flash','deepseek-v4-pro','deepseek-chat','deepseek-reasoner'],gemini:['gemini-2.5-flash','gemini-2.5-pro','gemini-2.5-flash-lite','gemini-3-flash-preview'],'openai-api':['gpt-5-mini','gpt-5','gpt-4.1-mini','gpt-4.1']}
+watch(provider,p=>{model.value=modelOptions[p]?.[0]||'';apiKey.value='';answer.value='';aiError.value=''})
+async function api(path:string,method='GET',body?:unknown){
+ const r=await fetch('/api/'+path,{method,credentials:'same-origin',cache:'no-store',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)})
+ const data=await r.json();if(!r.ok)throw new Error(data.error||'request_failed');return data
+}
+async function refreshCloud(){
+ cloudReady.value=false
+ const d=await api('bookmarks')
+ cloudRows.value=Object.fromEntries(d.bookmarks.map((r:any)=>[r.word_id,{present:r.present,revision:r.revision}]))
+ cloudReady.value=true
+}
+onMounted(async()=>{try{const status=await api('status');loginEnabled.value=status.login;aiEnabled.value=status.ai;if(status.login){const me=await api('me');account.value=me.user;if(account.value)await refreshCloud()}}catch{notice.value='云端暂不可用；游客记录保留。'}})
+async function logout(){try{await api('logout','POST');location.reload()}catch{notice.value='退出失败，请重试。'}}
+async function setCloud(id:string,present:boolean){
+ const d=await api('bookmarks','PUT',{wordId:id,present,revision:cloudRows.value[id]?.revision||0})
+ cloudRows.value={...cloudRows.value,[id]:d.bookmark}
+}
+async function mergeGuest(){if(!account.value||!cloudReady.value||busy.value)return;busy.value=true;try{await refreshCloud();for(const id of saved.value){if(!cloudRows.value[id]?.present)await setCloud(id,true)}notice.value='已将当前浏览器的收藏合并到云端。'}catch{notice.value='合并未全部完成，请刷新云端收藏后重试。';try{await refreshCloud()}catch{}}finally{busy.value=false}}
+async function submitAI(){if(!account.value||!aiEnabled.value||!apiKey.value||aiBusy.value||!model.value)return;aiBusy.value=true;answer.value='';aiError.value='';const request={provider:provider.value,model:model.value,key:apiKey.value,prompt:prompt.value};try{const d=await api('ai','POST',request);answer.value=d.provider+' / '+d.model+'\n\n'+d.text}catch(e){aiError.value=e instanceof Error?e.message:'request_failed'}finally{apiKey.value='';aiBusy.value=false}}
+
 const storageKey='hokkien-explorer:bookmarks:v1'
 function readSaved():string[]{try {const v=JSON.parse(localStorage.getItem(storageKey)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'&&words.some(w=>w.id===x)):[]}catch{return []}}
 const saved=ref<string[]>(readSaved())
 watch(saved,v=>{try{localStorage.setItem(storageKey,JSON.stringify(v))}catch{notice.value='本地存储不可用，请导出收藏。'}},{deep:true})
 const categories=['全部',...new Set(words.map(w=>w.category))]
-const results=computed(()=>searchWords(query.value,category.value).filter(w=>!onlySaved.value||saved.value.includes(w.id)))
+const activeSaved=computed(()=>account.value?Object.entries(cloudRows.value).filter(([,r])=>r.present===1).map(([id])=>id):saved.value)
+const results=computed(()=>searchWords(query.value,category.value).filter(w=>!onlySaved.value||activeSaved.value.includes(w.id)))
 const prompt=computed(()=>buildPrompt(selected.value,task.value,question.value))
 const currentProvider=computed(()=>providers.find(p=>p.id===provider.value))
-function toggle(){const id=selected.value.id;saved.value=saved.value.includes(id)?saved.value.filter(x=>x!==id):[...saved.value,id]}
+async function toggle(){const id=selected.value.id;if(!account.value){saved.value=saved.value.includes(id)?saved.value.filter(x=>x!==id):[...saved.value,id];return}if(busy.value||!cloudReady.value)return;busy.value=true;try{await setCloud(id,!activeSaved.value.includes(id))}catch{notice.value='同步失败或发生版本冲突，请重试。';try{await refreshCloud()}catch{}}finally{busy.value=false}}
 function random(){const pool=results.value.filter(w=>w.id!==selected.value.id);if(pool.length)selected.value=pool[Math.floor(Math.random()*pool.length)]}
 async function copy(){try{await navigator.clipboard.writeText(prompt.value);notice.value='已复制学习提示。'}catch{notice.value='复制失败，请手动选择下方提示。'}}
-function exportSaved(){const blob=new Blob([JSON.stringify({version:1,bookmarks:saved.value},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='hokkien-bookmarks.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function exportSaved(){const blob=new Blob([JSON.stringify({version:1,bookmarks:activeSaved.value},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='hokkien-bookmarks.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 </script>
 <template>
-<header><div><small>HOKKIEN EXPLORER · v0.1 开发预览</small><h1>闽南语探索</h1><p>从一个词开始，理解一种语言。</p></div><div class="account">游客模式<br><small>账号登录与云同步尚未启用</small></div></header>
+<header><div><small>HOKKIEN EXPLORER · v0.2 开发预览</small><h1>闽南语探索</h1><p>从一个词开始，理解一种语言。</p></div><div class="account"><template v-if="account"><strong>{{account.login}}</strong><br><small>{{cloudReady?'云端收藏':'云端收藏未加载'}}</small><br><button @click="logout">退出</button></template><template v-else>游客模式<br><a v-if="loginEnabled" href="/api/auth/start">GitHub 登录</a><small v-else>云端登录未配置</small></template></div></header>
 <main>
-<section class="banner">台湾台语 · 独立编写的 18 个示例词，非正式词频表。完整词典、真人音频和云同步待接入。</section>
+<section class="banner">台湾台语 · 独立编写的 18 个示例词，非正式词频表。完整词典与真人音频待接入。</section>
 <div class="layout">
 <section class="panel"><h2>词汇探索</h2><label for="q">搜索汉字、台罗或释义</label><input id="q" v-model="query" placeholder="例如：知影 / tsai-iann" />
 <div class="controls"><select v-model="category" aria-label="词汇类别"><option v-for="c in categories" :key="c">{{c}}</option></select><button @click="random" :disabled="results.length<2">随机探索</button></div>
-<label class="inline"><input type="checkbox" v-model="onlySaved"> 只看收藏（{{saved.length}}）</label>
+<label class="inline"><input type="checkbox" v-model="onlySaved"> 只看收藏（{{activeSaved.length}}）</label>
 <p v-if="!results.length">没有匹配词汇。</p>
 <div class="words"><button v-for="w in results" :key="w.id" class="word" :class="{active:selected.id===w.id}" :aria-pressed="selected.id===w.id" @click="selected=w;notice=''"><strong>{{w.traditional}}</strong><span>{{w.roman}}</span><small>{{w.meaning}}</small></button></div>
-<button @click="exportSaved">导出收藏 JSON</button></section>
-<div class="right"><section class="panel"><div class="controls"><small>{{selected.category}} · 台湾台语</small><button @click="toggle">{{saved.includes(selected.id)?'取消收藏':'收藏词汇'}}</button></div><h2 class="headword">{{selected.traditional}}</h2><p class="roman">{{selected.roman}}</p><p>{{selected.meaning}}</p><a href="https://sutian.moe.edu.tw/zh-hant/" target="_blank" rel="noopener noreferrer">前往官方有声词典核查发音和用法 ↗</a></section>
-<section class="panel"><h2>AI 学习助手</h2><p class="muted">直接模型调用尚未开放。可复制带有当前词条的提示，手动交给自己的 ChatGPT 或其他 AI。</p>
-<label for="provider">计划接入的 AI 服务</label><select id="provider" v-model="provider"><option v-for="p in providers" :key="p.id" :value="p.id">{{p.label}} · {{p.billing}}</option></select><small>{{currentProvider?.status==='experimental'?'订阅授权待验证，不代表已经连接。':'API 接入尚未完成。'}}</small>
+<button @click="exportSaved" :disabled="!!account&&!cloudReady">导出收藏 JSON</button><template v-if="account"><button @click="refreshCloud().catch(()=>notice='刷新失败')" :disabled="busy">刷新云端收藏</button><button @click="mergeGuest" :disabled="busy||!cloudReady||!saved.length">合并本地游客收藏</button></template></section>
+<div class="right"><section class="panel"><div class="controls"><small>{{selected.category}} · 台湾台语</small><button @click="toggle" :disabled="busy|| (!!account&&!cloudReady)">{{activeSaved.includes(selected.id)?'取消收藏':'收藏词汇'}}</button></div><h2 class="headword">{{selected.traditional}}</h2><p class="roman">{{selected.roman}}</p><p>{{selected.meaning}}</p><a href="https://sutian.moe.edu.tw/zh-hant/" target="_blank" rel="noopener noreferrer">前往官方有声词典核查发音和用法 ↗</a></section>
+<section class="panel"><h2>AI 学习助手</h2><p class="muted">登录且服务器启用 AI 后，可使用自己的 API Key 请求模型。也可复制提示到 ChatGPT。</p>
+<label for="provider">AI 服务</label><select id="provider" v-model="provider" :disabled="aiBusy"><option v-for="p in providers" :key="p.id" :value="p.id">{{p.label}} · {{p.billing}}</option></select><small>{{currentProvider?.status==='experimental'?'订阅授权待验证，不代表已经连接。':'使用自己的 API Key；实际模型可用性以供应商为准。'}}</small>
 <label for="task">学习任务</label><select id="task" v-model="task"><option v-for="t in tasks" :key="t">{{t}}</option></select>
 <label for="question">补充问题（可选）</label><textarea id="question" v-model="question" maxlength="2000" rows="2"></textarea>
 <label for="prompt">生成的学习提示</label><textarea id="prompt" :value="prompt" readonly rows="7"></textarea>
-<div class="controls"><button class="primary" @click="copy">复制提示</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">打开 ChatGPT ↗</a></div><p role="status">{{notice}}</p></section></div>
-</div></main><footer>开源开发预览 · 学习记录保存在当前浏览器 · 不收集 API Key</footer>
+<div class="controls"><button class="primary" @click="copy">复制提示</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">打开 ChatGPT ↗</a></div><template v-if="account&&aiEnabled&&modelOptions[provider]"><label for="model">模型</label><select id="model" v-model="model" :disabled="aiBusy"><option v-for="m in modelOptions[provider]" :key="m">{{m}}</option></select><label for="key">本次请求的 API Key（不保存）</label><input id="key" type="password" v-model="apiKey" autocomplete="off" :disabled="aiBusy"><p class="muted">发送后，当前词条和问题将交给所选供应商处理，可能产生费用。不会自动切换模型。</p><button class="primary" @click="submitAI" :disabled="aiBusy||!apiKey">{{aiBusy?'请求中…':'同意并请求 AI'}}</button><p role="alert">{{aiError}}</p><pre v-if="answer" style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit">{{answer}}</pre></template><p role="status">{{notice}}</p></section></div>
+</div></main><footer>开源开发预览 · 游客收藏保存在当前浏览器 · 登录后使用云端收藏 · API Key 仅用于当前请求</footer>
 </template>
