@@ -1,5 +1,8 @@
 {
-  "name": "hokkien-explorer",
-  "compatibility_date": "2026-12-03",
-  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" }
+ "name": "hokkien-explorer",
+ "main": "worker/index.mjs",
+ "compatibility_date": "2026-12-03",
+ "assets": {"directory":"./dist","binding":"ASSETS","not_found_handling":"single-page-application","run_worker_first":["/api/*"]},
+ "vars":{"ENABLE_AI":"false"}
+ // Add real D1 DB binding and APP_ORIGIN before deployment.
 }
