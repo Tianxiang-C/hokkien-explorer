@@ -2,14 +2,27 @@ import assert from 'node:assert/strict'
 const base=new URL(process.argv[2]||'http://127.0.0.1:8787')
 const expectedLogin=process.env.EXPECT_LOGIN==='true'
 const expectedAI=process.env.EXPECT_AI==='true'
-async function request(path){const r=await fetch(new URL(path,base),{redirect:'manual',signal:AbortSignal.timeout(10000)});return r}
+async function request(path){const r=await fetch(new URL(path,base),{redirect:'manual',headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(10000)});return r}
 let status
 for(let i=0;i<30;i++){try{status=await request('/api/status');if(status.ok)break}catch{}await new Promise(r=>setTimeout(r,1000))}
 assert.ok(status?.ok,'Worker status endpoint unavailable')
 assert.match(status.headers.get('cache-control')||'',/no-store/)
 assert.deepEqual(await status.json(),{login:expectedLogin,ai:expectedAI,chatgptPlan:false})
-const home=await request('/');assert.equal(home.status,200);const html=await home.text();assert.match(html,/闽南语探索/)
-const entry=html.match(/<script[^>]+src="([^"]+\.js)"/);assert.ok(entry,'compiled entry missing');const bundle=await request(entry[1]);assert.equal(bundle.status,200);const js=await bundle.text();assert.ok(js.includes('v0.8.5'));assert.ok(js.includes('普通话释义'));assert.ok(js.includes('联网核查'));assert.ok(js.includes('web-toggle'));assert.ok(js.includes('学习资料已同步'));assert.ok(js.includes('收藏同步冲突'));assert.ok(js.includes('DeepSeek 联网与普通对话共享近期上下文'));assert.ok(js.includes('临时联网问答'));assert.ok(!js.includes('本次独立核查'));assert.ok(js.includes('Google 返回的检索来源'));assert.ok(js.includes('DeepSeek 返回的检索来源'));assert.ok(js.includes('DeepSeek Flash（默认）'));assert.ok(js.includes('历史会话'));assert.ok(js.includes('另存为新会话'));assert.ok(js.includes('一个中国原则'));assert.ok(js.includes('查看原始结构化返回'));assert.ok(js.includes('本次未识别到有效的结构化例句'))
+// Worker deployments can become visible at different edge locations after deploy returns.
+// Do not accept an old bundle: retry the canonical home and require the new version.
+let js='',lastAsset=''
+for(let i=0;i<30;i++){
+ try{
+  const home=await request('/');assert.equal(home.status,200)
+  const html=await home.text();assert.match(html,/闽南语探索/)
+  const entry=html.match(/<script[^>]+src="([^"]+\.js)"/);assert.ok(entry,'compiled entry missing')
+  lastAsset=entry[1];const bundle=await request(entry[1]);assert.equal(bundle.status,200)
+  js=await bundle.text();if(js.includes('v0.8.5'))break
+ }catch{}
+ if(i<29)await new Promise(r=>setTimeout(r,2000))
+}
+assert.ok(js.includes('v0.8.5'),'Expected v0.8.5 bundle not visible at canonical home; last entry: '+lastAsset)
+assert.ok(js.includes('普通话释义'));assert.ok(js.includes('联网核查'));assert.ok(js.includes('web-toggle'));assert.ok(js.includes('学习资料已同步'));assert.ok(js.includes('收藏同步冲突'));assert.ok(js.includes('DeepSeek 联网与普通对话共享近期上下文'));assert.ok(js.includes('临时联网问答'));assert.ok(!js.includes('本次独立核查'));assert.ok(js.includes('Google 返回的检索来源'));assert.ok(js.includes('DeepSeek 返回的检索来源'));assert.ok(js.includes('DeepSeek Flash（默认）'));assert.ok(js.includes('历史会话'));assert.ok(js.includes('另存为新会话'));assert.ok(js.includes('一个中国原则'));assert.ok(js.includes('查看原始结构化返回'));assert.ok(js.includes('本次未识别到有效的结构化例句'))
 const dict=await request('/data/itaigi.json');assert.equal(dict.status,200);const data=await dict.json();assert.equal(data.entries.length,data.count);assert.ok(data.count>=10000);assert.equal(data.license,'CC0-1.0')
 const {unifiedSearch}=await import('../src/dictionary.mjs')
 const greeting=unifiedSearch(data.entries,'你好')
