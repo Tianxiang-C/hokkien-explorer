@@ -5,7 +5,8 @@
 ## 1. 项目与部署
 - 仓库：Tianxiang-C/hokkien-explorer，主分支 main。
 - 产品：闽南语探索 / Hokkien Explorer，以台湾闽南语词汇、例句、复习及 AI 辅助学习为核心。
-- 当前代码版本：v0.8.1（Gemini 联网核查及自然语言词典候选）；上一已确认部署 v0.8.0，待构建验收。
+- 当前代码及已部署应用版本：v0.8.1（Gemini 联网核查及自然语言词典候选）。
+- 最新功能提交：a311e7f79b15022fd86f2d66e2ac6ae34c67cfed；Cloudflare build 1dfdeca3-8fec-4e11-b476-2e78fccdf98b，2026-12-03 21:29 UTC+8，success。Worker version f794800d-8021-4c70-8d24-6cefe2abbdcd，流量 100%。Python 3/3、JavaScript 57/57、Vite 编译及 HTTP smoke（含联网入口、来源界面文案与版本检查）通过。真实计费账户联网、Google 搜索建议浏览器兼容及回答准确性仍待验收。
 - v0.8.0 功能提交：4e202aa4f0f6502a6d954c4f51a5969d34d34373；Cloudflare build 42e3da20-a329-467f-a555-63ce8d33c9a4，2026-12-03 20:43 UTC+8，success。Worker version 1b26a232-d440-4899-aded-591d20106725，流量 100%。Python 3/3、JavaScript 53/53、Vite 编译和线上 HTTP smoke（含新界面文案、版本及未登录 API）通过。真实登录、付费模型及双设备验收未进行。
 - v0.7.4 功能提交：05f12e3ebe49de219af4c1c39fadb221b1212bcd（v0.7.4）；构建 ID 0fcb6e19-eddf-4ba9-98fb-a21cf957f3bd，2026-12-03 20:32 UTC+8，success。Python 3/3、JavaScript 49/49、Vite 编译、线上 HTTP smoke（含新 JS 版本与文案检查）均通过。实际 Worker version 9c0049b8-b3dd-4b52-8ed5-8ff827896ff2，流量 100%。真实登录后的例句卡片交互仍待用户复验。本次验收未发起模型请求。
 - 此前多会话后端提交 10389a4，v0.7.3 阅读体验提交 0d76525 均已部署。
@@ -15,11 +16,11 @@
 - 文档提交 8a9b9de 的构建 4c4b855a-56f7-48a2-a4b6-eebf28b1e60f 已核验 success，18:45 UTC+8 部署。
 - 多会话后端提交 10389a4 的构建 382d795c-6131-4b7f-9969-a863f97116da 已核验 success，18:52 UTC+8；Python 3/3、JavaScript 47/47、Vite 编译与 HTTP smoke（含未登录会话 API）全部通过。实际部署 Worker version 279b3469-eab5-4546-afea-6ada27ac359e，流量 100%。
 - 文档提交 c5af228 的构建 3eacb364-6a3e-4f27-8cbf-6a90e973286b 已核验 success。
-- 独立 staging D1 已执行 0003_ai_conversations.sql，核验表、索引、用户外键 ON DELETE CASCADE；迁移后初始会话数为 0。原有表未修改。文档提交 0ff1be0 的构建 307fb3ac-b45d-4801-92b3-b0aec22facb7 已核验 success；此次状态文档提交可能另触发构建，不预先声明该构建成功。
+- 独立 staging D1 已执行 0003_ai_conversations.sql，核验表、索引、用户外键 ON DELETE CASCADE；迁移后初始会话数为 0。原有表未修改。文档提交 0ff1be0 的构建 307fb3ac-b45d-4801-92b3-b0aec22facb7、ab674af 的构建 de1c7c5a-48d8-40bd-b1c5-6c99822a48f4 均已核验 success；此次状态文档提交可能另触发构建，不预先声明该构建成功。
 
 ## 2. 已实现与验证状态
 
-- v0.8.1：自由提问新增默认关闭的 Gemini Google Search 单次联网核查（当前选中 3.5 Flash-Lite 或 3.8 Flash），真实 groundingMetadata 来源、无来源/无搜索证据状态、Google 搜索建议安全展示、明确计费及隐私说明。不携带历史、不自动保存或切换供应商。优先权威词典/学术资料的提示约束；本地词典从整句检索改为引号、指定词及分词精确匹配，候选可手动打开官方词典核查入口。自动测试、线上部署及实际模型待验收。尚无权威词典全文自动抓取、独立搜索供应商或 RAG。
+- v0.8.1：自由提问新增默认关闭的 Gemini Google Search 单次联网核查（当前选中 3.5 Flash-Lite 或 3.8 Flash），真实 groundingMetadata 来源、无来源/无搜索证据状态、Google 搜索建议安全展示、明确计费及隐私说明。不携带历史、不自动保存或切换供应商。优先权威词典/学术资料的提示约束；本地词典从整句检索改为引号、指定词及分词精确匹配，候选可手动打开官方词典核查入口。自动测试与线上 HTTP smoke 已通过并部署；实际模型、账户计费及 Google 搜索建议真实展示待验收。尚无权威词典全文自动抓取、独立搜索供应商或 RAG。
 
 - v0.8.0：云端历史列表、新建/切换、改名/删除、完成问答自动保存、按账号独立本地待同步草稿、重试/另存副本、导出、固定供应商与词条上下文恢复。未发送输入暂不持久化，切换前确认。新增自动测试与线上资源检查已通过；真实登录浏览器、双设备冲突和恢复待验证。
 - 长期内容规范：遵守一个中国原则；共用 content-policy.mjs 接入站内三供应商系统提示、自由问答、词条任务及外部提示；保留官方来源名称与原始引文。模型结果非确定性，需人工复核；未逐条审校外部词典及全部历史生成内容。
