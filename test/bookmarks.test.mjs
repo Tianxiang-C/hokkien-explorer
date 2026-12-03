@@ -20,6 +20,7 @@ test('bookmark mutations use session identity, preserve tombstones and reject st
  const put=(token,present,revision)=>call(token,'bookmarks','PUT',{wordId:'gua',present,revision,userId:'github:2'})
  let r=await put(a,true,0);assert.equal(r.status,200);assert.equal((await r.json()).bookmark.revision,1)
  assert.deepEqual((await (await call(b)).json()).bookmarks,[])
+ const stale=await worker.fetch(new Request('https://example.com/api/bookmarks',{method:'PUT',headers:{Cookie:'__Host-hokkien-session='+b,Origin:'https://example.com','Content-Type':'application/json','X-Hokkien-Account':'github:1'},body:JSON.stringify({wordId:'gua',present:true,revision:0})}),env);assert.equal(stale.status,409);assert.equal((await stale.json()).error,'account_changed');assert.deepEqual((await (await call(b)).json()).bookmarks,[])
  r=await put(a,false,1);assert.equal(r.status,200);assert.equal((await r.json()).bookmark.revision,2)
  assert.equal((await put(a,true,1)).status,409)
  assert.equal((await put(a,true,0)).status,409)

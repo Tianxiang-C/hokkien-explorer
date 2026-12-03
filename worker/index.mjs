@@ -77,6 +77,8 @@ export async function handle(req,env){
  const u=await user(req,env)
  if(path==='/api/me'&&method==='GET')return json({user:u})
  if(!u)return json({error:'login_required'},401)
+ // The session remains authoritative; expected account only rejects stale browser tabs.
+ const expected=req.headers.get('X-Hokkien-Account');if(expected!==null&&expected!==u.id)return json({error:'account_changed'},409)
  if(path==='/api/logout'&&method==='POST'){
  await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await hashToken(cookie(req,SID))).run()
  const r=json({ok:true});r.headers.append('Set-Cookie',secureCookie(SID,'',0));return r
