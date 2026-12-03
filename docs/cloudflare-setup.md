@@ -2,7 +2,7 @@
 
 ## Current status (2026-12-03)
 
-The independent hokkien-explorer-staging Worker and D1 database are provisioned. The three SQL migrations were applied via D1 API; the seven original application tables were verified, and the new ai_conversations table, index and cascade foreign key were confirmed. The compiled v0.8.3 application is deployed at https://hokkien-explorer-staging.cuitxpsy.workers.dev/ . GitHub OAuth and AI are enabled for allowlisted testers. Preview URLs are disabled. Runtime secrets GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET and VAULT_MASTER_KEY exist; never document their values. See PROJECT_STATE.md for verification status.
+The independent hokkien-explorer-staging Worker and D1 database are provisioned. The three SQL migrations were applied via D1 API; the seven original application tables were verified, and the new ai_conversations table, index and cascade foreign key were confirmed. The compiled v0.8.4 application is deployed at https://hokkien-explorer-staging.cuitxpsy.workers.dev/ . GitHub OAuth and AI are enabled for allowlisted testers. Preview URLs are disabled. Runtime secrets GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET and VAULT_MASTER_KEY exist; never document their values. See PROJECT_STATE.md for verification status.
 
 Workers Builds is already connected to main. Current build command:
 

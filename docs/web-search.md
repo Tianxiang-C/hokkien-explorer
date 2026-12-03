@@ -29,3 +29,5 @@
 ## v0.8.4 DeepSeek 多轮历史
 - 官方 Web Tools https://api-docs.deepseek.com/zh-cn/guides/web_tools/ 说明历史搜索结果和思考不进入后续上下文，缺少 server_tool_calls 仍可使用正文；开放平台条款 https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html §4 允许合法使用输出，尊重第三方权益。
 - 同一 DeepSeek 自由会话保存普通与联网轮次，发送近期正文（最多三轮、9000 字符），不回传原始工具块、签名或来源元数据。需要重新核实时模型须重新搜索，不将过去引用视为本轮证据。保留来源标题、链接与角标偏移供历史显示。Google 联网仍临时。历史不同供应商时确认新建，成功后切换；失败不清除原会话。未发真实计费请求。
+
+- v0.8.4 验收：2026-12-03 23:06 UTC+8，f4030d7，Cloudflare build de150e00-c84d-43b7-9845-b6c84dbadaa5 success；Python 3/3、JS 66/66、编译及 HTTP smoke 通过，Worker 2f33f874-1ef0-47e7-aceb-aab23b14f0f4 100% 流量。未发真实计费请求；真实连续追问、历史恢复及跨设备体验待用户验收。

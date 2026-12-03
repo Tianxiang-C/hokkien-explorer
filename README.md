@@ -2,7 +2,7 @@
 
 面向台湾闽南语（Taiwanese Hokkien）的词典探索、AI 辅助学习和复习工作台。
 
-**当前代码版本：v0.8.4（开发预览）** · [测试站点](https://hokkien-explorer-staging.cuitxpsy.workers.dev/)
+**当前应用版本：v0.8.4（开发预览）** · [测试站点](https://hokkien-explorer-staging.cuitxpsy.workers.dev/)
 
 ## 当前功能
 - 18 个独立基础示例词、19,775 条 iTaigi CC0 对照词，统一检索汉字、台罗和普通话释义；无真实词频或正式分级。
@@ -15,7 +15,7 @@
 - 自由提问本地关键词候选；输入框旁联网开关与统一发送，联网问答在同一聊天区按顺序展示（默认供应商 DeepSeek Flash，可选 Gemini；可能计费；DeepSeek 联网与同供应商普通问答共用历史并自动同步，Gemini 联网仍临时）。来源和建议由供应商实际返回。
 - PWA 公开资源离线缓存；不缓存私人 API 响应。
 
-测试环境已部署并验证登录、云端记录写入及 Gemini 实际回答。v0.7.4 Python 3/3、JavaScript 49/49、编译与 HTTP smoke 已通过且已部署，浏览器排版、其他模型真实调用等仍待验证。v0.8.0 接入多会话前端与跨设备历史恢复，Python 3/3、JS 53/53、编译及 HTTP smoke 已通过并部署；真实登录后的会话交互和跨设备恢复待验证；学习记录编辑后自动同步尚未实现。v0.8.1 已部署，Python 3/3、JS 57/57、编译及 HTTP smoke 通过；真实联网核查和 Google 搜索建议展示待验收。v0.8.2 已部署，Python 3/3、JS 59/59、编译及 HTTP smoke 通过；用户截图已确认 DeepSeek 原生联网返回来源及引用。v0.8.3 已部署，Python 3/3、JS 62/62、编译及 HTTP smoke 通过；新版聊天交互待真实浏览器验收。完整状态请查看 PROJECT_STATE.md。
+测试环境已部署并验证登录、云端记录写入及 Gemini 实际回答。v0.7.4 Python 3/3、JavaScript 49/49、编译与 HTTP smoke 已通过且已部署，浏览器排版、其他模型真实调用等仍待验证。v0.8.0 接入多会话前端与跨设备历史恢复，Python 3/3、JS 53/53、编译及 HTTP smoke 已通过并部署；真实登录后的会话交互和跨设备恢复待验证；学习记录编辑后自动同步尚未实现。v0.8.1 已部署，Python 3/3、JS 57/57、编译及 HTTP smoke 通过；真实联网核查和 Google 搜索建议展示待验收。v0.8.2 已部署，Python 3/3、JS 59/59、编译及 HTTP smoke 通过；用户截图已确认 DeepSeek 原生联网返回来源及引用。v0.8.3 已部署，Python 3/3、JS 62/62、编译及 HTTP smoke 通过；新版聊天交互待真实浏览器验收。v0.8.4 已部署，Python 3/3、JS 66/66、编译及 HTTP smoke 通过；DeepSeek 真实连续追问与跨设备恢复待验收。完整状态请查看 PROJECT_STATE.md。
 
 ## 本地运行
 Node.js 22、Python 3：

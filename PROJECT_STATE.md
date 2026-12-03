@@ -5,7 +5,8 @@
 ## 1. 项目与部署
 - 仓库：Tianxiang-C/hokkien-explorer，主分支 main。
 - 产品：闽南语探索 / Hokkien Explorer，以台湾闽南语词汇、例句、复习及 AI 辅助学习为核心。
-- 当前代码版本：v0.8.4（DeepSeek 联网多轮与云端历史）；上一已确认部署 v0.8.3，待构建核验。
+- 当前代码及已部署应用版本：v0.8.4（DeepSeek 联网多轮与云端历史）。
+- 最新功能提交：f4030d73e02bdb5915350c7771aab912027a0718；Cloudflare build de150e00-c84d-43b7-9845-b6c84dbadaa5，2026-12-03 23:06 UTC+8，success。Worker version 2f33f874-1ef0-47e7-aceb-aab23b14f0f4，流量 100%。Python 3/3、JavaScript 66/66、Vite 编译及线上 HTTP smoke 通过；真实 DeepSeek 连续追问、刷新和跨设备恢复仍待登录用户验收，未发起真实计费请求。
 - v0.8.3 功能提交：e07f7509d89cb27c3e7da560f0cdad1286e4fc22；Cloudflare build 179d3f6e-b49a-41c1-8911-9d68520cc1ad，2026-12-03 21:50 UTC+8，success。Worker version 8f83f62f-9f75-4229-a562-b89e1407ce02，流量 100%。Python 3/3、JavaScript 62/62、Vite 编译及线上 HTTP smoke 通过；真实浏览器的新版联网开关、消息顺序与引用排版待用户验收。未发起真实计费请求。
 - v0.8.2 功能提交：f18ea4d31d27868b80af3f18416b1fca0583513a；Cloudflare build f76349f8-ff72-4cb6-ba55-8f4ff0da8954，2026-12-03 21:36 UTC+8，success。Worker version 9c184a2d-ec0d-477a-92cc-e24c001bcf9b，流量 100%。Python 3/3、JavaScript 59/59、Vite 编译及 HTTP smoke（含默认联网供应商及来源界面）通过。当次构建未发起计费模型请求；其后用户截图确认真实 DeepSeek 联网来源返回及引用角标显示，回答正确性与实际费用未独立核实。
 - v0.8.1 功能提交：a311e7f79b15022fd86f2d66e2ac6ae34c67cfed；Cloudflare build 1dfdeca3-8fec-4e11-b476-2e78fccdf98b，2026-12-03 21:29 UTC+8，success。Worker version f794800d-8021-4c70-8d24-6cefe2abbdcd，流量 100%。Python 3/3、JavaScript 57/57、Vite 编译及 HTTP smoke（含联网入口、来源界面文案与版本检查）通过。真实计费账户联网、Google 搜索建议浏览器兼容及回答准确性仍待验收。
@@ -18,11 +19,11 @@
 - 文档提交 8a9b9de 的构建 4c4b855a-56f7-48a2-a4b6-eebf28b1e60f 已核验 success，18:45 UTC+8 部署。
 - 多会话后端提交 10389a4 的构建 382d795c-6131-4b7f-9969-a863f97116da 已核验 success，18:52 UTC+8；Python 3/3、JavaScript 47/47、Vite 编译与 HTTP smoke（含未登录会话 API）全部通过。实际部署 Worker version 279b3469-eab5-4546-afea-6ada27ac359e，流量 100%。
 - 文档提交 c5af228 的构建 3eacb364-6a3e-4f27-8cbf-6a90e973286b 已核验 success。
-- 独立 staging D1 已执行 0003_ai_conversations.sql，核验表、索引、用户外键 ON DELETE CASCADE；迁移后初始会话数为 0。原有表未修改。文档提交 0ff1be0 的构建 307fb3ac-b45d-4801-92b3-b0aec22facb7、ab674af 的构建 de1c7c5a-48d8-40bd-b1c5-6c99822a48f4 均已核验 success；文档提交 06b0cfe 的构建 ebfb5619-c3f0-4cf7-9041-a50857988ea4 已核验 success；文档提交 ba68471 的构建 51310d60-9c39-4b71-a156-9de5a1c2255a 已核验 success；此次状态文档提交可能另触发构建，不预先声明该构建成功。
+- 独立 staging D1 已执行 0003_ai_conversations.sql，核验表、索引、用户外键 ON DELETE CASCADE；迁移后初始会话数为 0。原有表未修改。文档提交 0ff1be0 的构建 307fb3ac-b45d-4801-92b3-b0aec22facb7、ab674af 的构建 de1c7c5a-48d8-40bd-b1c5-6c99822a48f4 均已核验 success；文档提交 06b0cfe 的构建 ebfb5619-c3f0-4cf7-9041-a50857988ea4 已核验 success；文档提交 ba68471 的构建 51310d60-9c39-4b71-a156-9de5a1c2255a 已核验 success；文档提交 0608c1f 的构建 b268984a-3c87-46d2-b4d0-fe017b624813 已核验 success；此次状态文档提交可能另触发构建，不预先声明该构建成功。
 
 ## 2. 已实现与验证状态
 
-- v0.8.4：DeepSeek 自由提问联网与同供应商普通问答共用历史，最近至多 3 对/9000 字符正文上下文；保存来源标题/HTTPS URL/引用偏移，使用原 D1 JSON payload 与 revision 保护，无 SQL 迁移。另一供应商的会话不发送给 DeepSeek，需明确确认新建独立会话（空白会话可直接开始）；成功后才切换，失败保留旧会话。Gemini 联网仍临时且不传历史。仅保存生成正文及精简来源元数据（最多 64KB），不保存原始网页、工具签名、推理或密钥。依据官方 Web Tools 文档，搜索结果不会进入后续上下文；本版仅复用历史正文，不宣称恢复已阅读网页。自动测试、构建及真实浏览器待验收。旧 Worker 不接受新增可选字段，回退不能盲目切换。
+- v0.8.4：DeepSeek 自由提问联网与同供应商普通问答共用历史，最近至多 3 对/9000 字符正文上下文；保存来源标题/HTTPS URL/引用偏移，使用原 D1 JSON payload 与 revision 保护，无 SQL 迁移。另一供应商的会话不发送给 DeepSeek，需明确确认新建独立会话（空白会话可直接开始）；成功后才切换，失败保留旧会话。Gemini 联网仍临时且不传历史。仅保存生成正文及精简来源元数据（最多 64KB），不保存原始网页、工具签名、推理或密钥。依据官方 Web Tools 文档，搜索结果不会进入后续上下文；本版仅复用历史正文，不宣称恢复已阅读网页。自动测试、构建及 HTTP smoke 已通过；真实浏览器及模型追问待验收。旧 Worker 不接受新增可选字段，回退不能盲目切换。
 
 - 用户截图（2026-12-03）确认 v0.8.2 真实 DeepSeek 联网返回来源与引用角标；内容正确性未独立核实。发现回答位于聊天区之外、Markdown 星号未渲染及重复发送入口。
 - v0.8.3：输入框旁联网开关、单一发送按钮/快捷键；联网供应商及计费设置移至模型设置；临时联网问答按发送顺序和普通问答同区展示；成功清空输入、失败保留；DeepSeek 安全 Markdown 排版，真实引用按对应内容块展示。临时联网轮次不进入 D1、普通历史/草稿/导出或模型上下文，切换会话提示丢弃，默认关闭联网。当前仅自由提问支持联网。自动测试、构建及线上 HTTP smoke 已通过，真实浏览器待验收。

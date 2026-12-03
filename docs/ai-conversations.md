@@ -31,6 +31,8 @@
 ## 迁移与回退
 先在独立 staging D1 执行 0003_ai_conversations.sql（可重复执行），确认表、索引、外键；再部署 API。回滚旧 Worker 时保留新表，不删除用户记录。正式生产环境尚未建立。
 
-## v0.8.4 可选联网元数据（待验收）
+## v0.8.4 可选联网元数据（已部署，真实使用待验收）
 - 仅 DeepSeek 自由会话的 deepseek-flash assistant 消息允许 grounding:{status,sources,citations,limited}；严格白名单，HTTPS、去重、偏移校验，最多64KB。旧消息无需迁移。现有 revision、容量、账号隔离保留，前端发送额外预留64KB。
 - 回滚注意：旧 Worker PUT 校验拒绝新字段。保留 D1，优先前向修复或使用兼容校验，不清除用户数据。
+
+- 2026-12-03：f4030d7 已部署，Python 3/3、JS 66/66、编译及 HTTP smoke 通过；新增 SQLite 联网历史保存/恢复与隔离、草稿恢复、同供应商上下文测试均通过。
