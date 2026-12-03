@@ -1,0 +1,43 @@
+// Independently authored demonstration vocabulary; not a frequency-ranked corpus.
+export const words = [
+ ['gua','我','我','guá','第一人称单数','代词'],
+ ['li','你','你','lí','第二人称单数','代词'],
+ ['i','伊','伊','i','第三人称单数','代词'],
+ ['lan','咱','咱','lán','包含听者的我们','代词'],
+ ['m','毋','毋','m̄','否定词，不','功能词'],
+ ['bo','無','无','bô','没有','功能词'],
+ ['beh','欲','欲','beh','想要','功能词'],
+ ['tsiah','食','食','tsia̍h','吃','动词'],
+ ['lim','啉','啉','lim','喝','动词'],
+ ['kong','講','讲','kóng','说','动词'],
+ ['thiann','聽','听','thiann','听','动词'],
+ ['khuann','看','看','khuànn','看','动词'],
+ ['kiann','行','行','kiânn','走','动词'],
+ ['khun','睏','困','khùn','睡觉','动词'],
+ ['tsai-iann','知影','知影','tsai-iánn','知道','动词'],
+ ['siunn','想','想','siūnn','想','动词'],
+ ['siann-mih','啥物','啥物','siánn-mih','什么','疑问词'],
+ ['an-tsuann','按怎','按怎','án-tsuánn','怎么','疑问词']
+].map(([id,traditional,simplified,roman,meaning,category])=>({id,traditional,simplified,roman,meaning,category,dialect:'taiwan-taigi',source:'independent-demo'}))
+export function normalize(s) {
+ return String(s ?? '').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim()
+}
+export function searchWords(query, category='全部') {
+ const q=normalize(query)
+ return words.filter(w=>(category==='全部'||w.category===category)&&[w.traditional,w.simplified,w.roman,w.meaning].some(v=>normalize(v).includes(q)))
+}
+export const providers = Object.freeze([
+ {id:'chatgpt-plan',label:'ChatGPT 订阅',billing:'官方授权待验证',status:'experimental'},
+ {id:'deepseek',label:'DeepSeek',billing:'用户 API Key',status:'planned'},
+ {id:'gemini',label:'Gemini',billing:'用户 API Key（按供应商额度）',status:'planned'},
+ {id:'openai-api',label:'OpenAI API',billing:'独立计费',status:'planned'}
+])
+export const tasks=['解释常见用法','比较近义词','生成口语练习','分析句型与变调']
+export function buildPrompt(word,task,question=''){
+ if(!words.some(w=>w.id===word?.id)||!tasks.includes(task)) throw new Error('Unknown word or task')
+ if(typeof question!=='string'||question.length>2000) throw new Error('Invalid question')
+ return ['你是一名台湾台语学习助手。请用简体中文讲解。','目标词：'+word.traditional+'（'+word.roman+'），示例释义：'+word.meaning+'。','任务：'+task,'补充问题：'+question,'以上是独立编写的示例数据，不是已经核验的官方词典引文。请核查权威词典，区分已核实内容和生成例句；不能核实时明确说明，不要编造词频、读音、变调或引用。'].join('\n')
+}
+export function dictionaryUrl(word){
+ return 'https://sutian.moe.edu.tw/zh-hant/tshiau/?lui=tai_su&tshiau='+encodeURIComponent(word.traditional)
+}
