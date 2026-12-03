@@ -162,3 +162,9 @@ vite.config.ts.timestamp-*
 __pycache__/
 
 /public/data/itaigi-ids.json
+
+# Local Cloudflare development and generated staging configuration
+.wrangler/
+.dev.vars
+.dev.vars.*
+/wrangler.staging.generated.json
