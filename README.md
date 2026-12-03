@@ -2,7 +2,7 @@
 
 面向台湾闽南语（Taiwanese Hokkien）的词典探索、AI 辅助学习和复习工作台。
 
-**当前应用版本：v0.8.2（开发预览）** · [测试站点](https://hokkien-explorer-staging.cuitxpsy.workers.dev/)
+**当前代码版本：v0.8.3（开发预览）** · [测试站点](https://hokkien-explorer-staging.cuitxpsy.workers.dev/)
 
 ## 当前功能
 - 18 个独立基础示例词、19,775 条 iTaigi CC0 对照词，统一检索汉字、台罗和普通话释义；无真实词频或正式分级。
@@ -12,7 +12,7 @@
 - 自由提问及词条学习，DeepSeek、Gemini、OpenAI API 适配，用户自有密钥可加密保存。AI 回答安全 Markdown 排版；结构化例句以可收藏卡片展示，原始 JSON 默认折叠；外部 ChatGPT 提示词功能默认折叠。
 - AI 多会话列表、重命名、删除、完成问答自动云端保存、本地待同步草稿、冲突另存副本及导出。
 - 项目自编与 AI 生成内容遵守一个中国原则，正式来源名称与原始引文保留。
-- 自由提问本地关键词候选；独立单次联网核查（默认供应商 DeepSeek Flash，可选 Gemini Google Search；需手动触发，可能计费；检索结果不保存）。来源和建议由供应商实际返回。
+- 自由提问本地关键词候选；输入框旁联网开关与统一发送，联网问答在同一聊天区按顺序展示（默认供应商 DeepSeek Flash，可选 Gemini；可能计费；联网问答暂不保存或携带历史）。来源和建议由供应商实际返回。
 - PWA 公开资源离线缓存；不缓存私人 API 响应。
 
 测试环境已部署并验证登录、云端记录写入及 Gemini 实际回答。v0.7.4 Python 3/3、JavaScript 49/49、编译与 HTTP smoke 已通过且已部署，浏览器排版、其他模型真实调用等仍待验证。v0.8.0 接入多会话前端与跨设备历史恢复，Python 3/3、JS 53/53、编译及 HTTP smoke 已通过并部署；真实登录后的会话交互和跨设备恢复待验证；学习记录编辑后自动同步尚未实现。v0.8.1 已部署，Python 3/3、JS 57/57、编译及 HTTP smoke 通过；真实联网核查和 Google 搜索建议展示待验收。v0.8.2 已部署，Python 3/3、JS 59/59、编译及 HTTP smoke 通过；DeepSeek 原生联网真实请求和引用显示待验收。完整状态请查看 PROJECT_STATE.md。

@@ -24,22 +24,23 @@ const item=/^(\s*)([-+*]|\d+[.)])\s+(.+)$/
 const quote=/^ {0,3}>\s?(.*)$/
 const cells=line=>line.trim().replace(/^\|/,'').replace(/\|$/,'').split(/(?<!\\)\|/).map(c=>c.trim().replace(/\\\|/g,'|'))
 const isTable=(a,b)=>a?.includes('|')&&b?.includes('|')&&cells(b).length>=2&&cells(a).length===cells(b).length&&cells(b).every(c=>/^:?-{3,}:?$/.test(c))
-export function parseMarkdown(value){
+export function parseMarkdown(value,{withRanges=false}={}){
  const lines=displayText(value).split('\n'), blocks=[]
- let i=0
+ let i=0,start=0
+ const emit=b=>blocks.push(withRanges?{...b,lineFrom:start,lineTo:i-1}:b)
  const special=(n)=>heading.test(lines[n]||'')||fence.test(lines[n]||'')||rule.test(lines[n]||'')||item.test(lines[n]||'')||quote.test(lines[n]||'')||isTable(lines[n],lines[n+1])
  while(i<lines.length){
-  const l=lines[i]
+  start=i;const l=lines[i]
   if(!l.trim()){i++;continue}
   const f=l.match(fence)
-  if(f){i++;const content=[];const close=new RegExp('^ {0,3}'+f[1][0]+'{'+f[1].length+',}\\s*$');while(i<lines.length&&!close.test(lines[i]))content.push(lines[i++]);if(i<lines.length)i++;blocks.push({type:'code',text:content.join('\n')});continue}
+  if(f){i++;const content=[];const close=new RegExp('^ {0,3}'+f[1][0]+'{'+f[1].length+',}\\s*$');while(i<lines.length&&!close.test(lines[i]))content.push(lines[i++]);if(i<lines.length)i++;emit({type:'code',text:content.join('\n')});continue}
   const h=l.match(heading)
-  if(h){blocks.push({type:'heading',level:Math.min(6,Math.max(2,h[1].length+1)),text:h[2]});i++;continue}
-  if(rule.test(l)){blocks.push({type:'rule'});i++;continue}
+  if(h){i++;emit({type:'heading',level:Math.min(6,Math.max(2,h[1].length+1)),text:h[2]});continue}
+  if(rule.test(l)){i++;emit({type:'rule'});continue}
   if(isTable(l,lines[i+1])){
    const header=cells(l),align=cells(lines[i+1]).map(c=>c.startsWith(':')&&c.endsWith(':')?'center':c.endsWith(':')?'right':'left'),rows=[]
    i+=2;while(i<lines.length&&lines[i].trim()&&lines[i].includes('|')&&!special(i)){rows.push(cells(lines[i++]));}
-   blocks.push({type:'table',header,align,rows});continue
+   emit({type:'table',header,align,rows});continue
   }
   const m=l.match(item)
   if(m){
@@ -51,10 +52,27 @@ export function parseMarkdown(value){
     while(i<lines.length&&lines[i].trim()&&!special(i)&&/^\s{2,}/.test(lines[i]))text+='\n'+lines[i++].trim()
     items.push(text)
    }
-   blocks.push({type:'list',ordered,start:ordered?parseInt(m[2],10):1,items});continue
+   emit({type:'list',ordered,start:ordered?parseInt(m[2],10):1,items});continue
   }
-  if(quote.test(l)){const content=[];while(i<lines.length&&quote.test(lines[i]))content.push(lines[i++].match(quote)[1]);blocks.push({type:'quote',text:content.join('\n')});continue}
-  const text=[l];i++;while(i<lines.length&&lines[i].trim()&&!special(i))text.push(lines[i++]);blocks.push({type:'paragraph',text:text.join('\n')})
+  if(quote.test(l)){const content=[];while(i<lines.length&&quote.test(lines[i]))content.push(lines[i++].match(quote)[1]);emit({type:'quote',text:content.join('\n')});continue}
+  const text=[l];i++;while(i<lines.length&&lines[i].trim()&&!special(i))text.push(lines[i++]);emit({type:'paragraph',text:text.join('\n')})
+ }
+ return blocks
+}
+
+// DeepSeek citation offsets are Unicode code points in the original answer.
+// Associate each validated reference with the containing Markdown block,
+// before NFC/newline normalization, so emphasis/table syntax stays intact.
+export function citedMarkdown(value,citations=[]){
+ const raw=String(value??''),chars=[...raw],lineAt=[]
+ let line=0
+ for(let i=0;i<chars.length;i++){lineAt[i]=line;if(chars[i]==='\n'||chars[i]==='\r'&&chars[i+1]!=='\n')line++}
+ const blocks=parseMarkdown(raw,{withRanges:true}).map(b=>({...b,refs:[]}))
+ for(const c of citations){
+  if(!Number.isInteger(c?.end)||c.end<1||c.end>chars.length||!Number.isInteger(c.index)||c.index<1||c.index>40)continue
+  let pos=c.end-1;while(pos>0&&/\s/u.test(chars[pos]))pos--
+  const n=lineAt[pos],b=blocks.find(x=>x.lineFrom<=n&&x.lineTo>=n)
+  if(b&&!b.refs.includes(c.index))b.refs.push(c.index)
  }
  return blocks
 }

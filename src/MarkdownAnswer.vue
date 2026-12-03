@@ -1,6 +1,7 @@
 <script>
 import {defineComponent,h} from 'vue'
-import {parseMarkdown,inlineTokens} from './markdown.mjs'
+import {parseMarkdown,inlineTokens,citedMarkdown} from './markdown.mjs'
+import {safeSourceUrl} from './web-search.mjs'
 const inline=text=>inlineTokens(text).map(t=>t.type==='text'?t.text:h(t.type,t.text))
 const renderBlock=(b,i)=>{
  const key=i
@@ -17,5 +18,5 @@ const renderBlock=(b,i)=>{
  default:return h('p',{key},inline(b.text))
  }
 }
-export default defineComponent({name:'MarkdownAnswer',props:{content:{type:String,default:''}},setup(props){return ()=>h('div',{class:'markdown-answer'},parseMarkdown(props.content).map(renderBlock))}})
+export default defineComponent({name:'MarkdownAnswer',props:{content:{type:String,default:''},citations:{type:Array,default:()=>[]},sources:{type:Array,default:()=>[]}},setup(props){return ()=>h('div',{class:'markdown-answer'},(props.citations.length?citedMarkdown(props.content,props.citations):parseMarkdown(props.content)).map((b,i)=>{const block=renderBlock(b,i);const refs=(b.refs||[]).filter(n=>safeSourceUrl(props.sources[n-1]?.url));return refs.length?h('div',{key:i,class:'md-cited-block'},[block,h('span',{class:'md-citations','aria-label':'本段引用'},refs.map(n=>h('sup',{key:n},[h('a',{href:props.sources[n-1].url,target:'_blank',rel:'noopener noreferrer',referrerpolicy:'no-referrer'},'['+n+']')])))]):block}))}})
 </script>

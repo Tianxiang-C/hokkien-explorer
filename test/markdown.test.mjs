@@ -29,3 +29,14 @@ test('plain text and unfinished fences are preserved',()=>{
  assert.equal(parseMarkdown('~~~\n未完')[0].text,'未完')
  assert.deepEqual(parseMarkdown(''),[])
 })
+
+import {citedMarkdown} from '../src/markdown.mjs'
+test('citation blocks preserve Markdown emphasis, Unicode offsets and table formatting',()=>{
+ const raw='**𠮷詞**\r\n\r\n| A | B |\r\n| --- | --- |\r\n| 台 | 羅 |'
+ const chars=[...raw],end=chars.indexOf('詞')+1
+ const blocks=citedMarkdown(raw,[{end,index:1},{end,index:1},{end:chars.length,index:2},{end:999,index:3}])
+ assert.deepEqual(blocks.map(b=>b.type),['paragraph','table'])
+ assert.deepEqual(blocks.map(b=>b.refs),[[1],[2]])
+ assert.equal(inlineTokens(blocks[0].text)[0].type,'strong')
+ assert.deepEqual(blocks[1].rows,[['台','羅']])
+})
