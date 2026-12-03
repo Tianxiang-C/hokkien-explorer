@@ -50,6 +50,8 @@ def main():
     temp=args.output.with_suffix(".tmp")
     temp.write_text(json.dumps(data,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
     temp.replace(args.output)
+    ids_path=args.output.with_name("itaigi-ids.json")
+    ids_path.write_text(json.dumps([w["id"] for w in data["entries"]],separators=(",",":")),encoding="utf-8")
     print("Imported",data["count"],"CC0 entries; source SHA256:",data["sha256"])
 
 if __name__=="__main__": main()
