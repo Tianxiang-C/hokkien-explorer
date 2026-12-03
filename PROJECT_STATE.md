@@ -1,0 +1,54 @@
+# 项目状态 / Project State
+
+更新日期：2026-12-03（UTC+8）
+
+## 1. 项目与部署
+- 仓库：Tianxiang-C/hokkien-explorer，主分支 main。
+- 产品：闽南语探索 / Hokkien Explorer，以台湾闽南语词汇、例句、复习及 AI 辅助学习为核心。
+- 当前应用版本：v0.7.3（package.json 与页面标识一致）。
+- 已验证部署的应用提交：0d765251e654919afaefd298c07e3e4550ad9b64。
+- 测试站点：https://hokkien-explorer-staging.cuitxpsy.workers.dev/
+- Cloudflare Worker 与独立 D1 均名为 hokkien-explorer-staging；Workers Builds 连接 main 自动构建部署。尚未建立面向公众的生产环境。
+- v0.7.3 构建 ID：1ef0dff9-53c0-437a-bf62-e91059b80061，已查询确认 success；JavaScript 自动测试 44/44，线上 HTTP smoke 通过（词典 19,775 条、静态资源、PWA、OAuth 入口与未登录 API 安全检查）。真实浏览器验收不能以此替代。
+- 本次状态文档提交可能触发新构建；以上是已核验的功能版本构建，不预先声明新构建结果。
+
+## 2. 已实现与验证状态
+
+| 模块 | 当前状态 |
+|---|---|
+| GitHub OAuth（PKCE）、D1 用户和会话、测试者白名单 | 已部署，真实登录成功；退出、跨账号隔离等完整验收待补 |
+| 词典 | 18 个独立示例词，19,775 条 iTaigi CC0 对照词；完整词典自动载入、统一搜索、精确匹配优先。真实数据「你好」查询匹配 10 条，不代表 10 种直接翻译 |
+| 收藏与学习记录 | 词汇云端收藏；笔记、例句、复习记录本地按账号存储，登录自动尝试同步，编辑后手动同步，版本冲突处理。实际云端写入已验证；跨设备完整验收待补 |
+| 学习内容 | 14 条独立自编练习句（待审校）；4 个基础主题单元、简易间隔重复；官方词典及语料库外链 |
+| 界面 | 探索 / 学习 / 我的 / AI 四工作区；词条折叠、收藏例句和笔记统一入口；桌面和移动端响应式布局 |
+| PWA | 公开资源缓存；首页规范化和重定向兼容修复已部署；真实 Safari/Edge 登录后首屏及离线安装待复验 |
+| AI | 自由提问、词条学习、词典参考、有限多轮上下文、结构化例句收藏、解析追加词条笔记；站内对话优先，外部 ChatGPT 工具折叠 |
+| 模型调用 | DeepSeek、Gemini、OpenAI API 适配器；AI 已在白名单测试环境启用。Gemini gemini-3.5-flash-lite 已由用户截图确认真实返回；DeepSeek、OpenAI 实际请求尚未确认 |
+| 密钥 | OAuth 凭据与 VAULT_MASTER_KEY 均已配置为运行时 Secret；DeepSeek、Gemini 的加密保存记录已核验，Gemini 实际使用已成功；不记录或读取明文 |
+| AI 阅读体验 | v0.7.3 安全 Markdown 子集、表格/列表/标题、展开阅读、最新回答定位、复制回答及台罗字体调整；44 项自动测试通过，真实 Safari/Edge 字形与排版待验收 |
+
+## 3. 技术入口
+- src/App.vue：四工作区、搜索、学习记录同步和 AI 交互；src/StudyCard.vue：词条例句与复习；src/dictionary.mjs：统一搜索、自由提问提示。
+- src/markdown.mjs、src/MarkdownAnswer.vue：安全 Markdown 子集，以 Vue 文本节点渲染，不执行原始 HTML，不自动生成模型链接。
+- worker/index.mjs：OAuth、会话、收藏、学习记录、AI 与密钥 API；worker/ai.mjs：固定供应商请求适配；worker/vault.mjs：AES-GCM 加解密。
+- scripts/import_dictionary.py：固定上游版本的 CC0 数据导入；scripts/build-pwa.mjs、scripts/sw-template.js：离线公开资源；scripts/staging-config.mjs、scripts/smoke.mjs：部署配置及线上验收。
+- migrations/0001_initial.sql、0002_learning.sql：已在独立 D1 应用；已有表结构必须保留。曾通过 D1 API 执行迁移，Wrangler 迁移历史未必有对应记录，不能盲目重置。
+- API 请求使用 redirect: manual 并拒绝 3xx，不转发供应商凭据。v0.7.2 首次构建失败是旧测试仍要求 redirect: error，已在 cd1d3b1 修正并补回归测试。
+- 本地 Node.js 22；npm test、npm run build；Python 导入测试与线上 smoke 见部署文档。
+
+## 4. 重要限制
+- 词典为对照词而非完整释义；无真实词频、正式分级、站内真人音频或已授权官方例句全文。自编/AI 示例需人工核查。
+- ChatGPT Plus 官方直接接入未实现，Plus 不等同普通 API 额度；外部提示为备用。
+- 现有模型选择项不是供应商账户可用性的保证，新增或替换模型需核对官方文档并实测。
+- 当前 AI 对话历史仅在页面内存中；刷新、切换供应商/词条等可清除，尚无持久化历史。学习记录编辑后仍需手动同步。
+- 暂不开放公众注册；不触碰其他 Cloudflare 项目。密钥主密钥不可随意轮换，否则已有加密凭据不可解密。
+- 详见 AGENTS.md；不得记录个人数据内容、凭据或私密标识。
+
+## 5. 下一阶段（计划，尚未实现）
+1. 验收 v0.7.3：Safari/Edge Markdown、台罗组合声调符号、长回答滚动、登录首屏；分别确认 DeepSeek 和 Gemini 实际模型请求。
+2. 优先开发多会话 AI 对话历史：账号隔离、本地草稿/云端持久化、新建与切换、重命名、删除、跨设备恢复、明确上下文边界及数据保留政策。先设计 D1 迁移与安全测试。
+3. 学习记录自动同步：本地优先、防抖、断网重试、状态指示、保留 revision 冲突保护；避免数据覆盖。
+4. 增强自然语言词典关联（简繁转换、短语/多关键词、检索证据来源）；再做真实频率与合法语料资源整合。
+5. 真人音频与听说训练、个性化复习、移动端/PWA 验收及正式发布安全检查。
+
+开新对话时，先读取 README.md、AGENTS.md、本文件与 CHANGELOG.md，并核对实际 main 和最新 Cloudflare 构建，不把上述计划误当已完成。

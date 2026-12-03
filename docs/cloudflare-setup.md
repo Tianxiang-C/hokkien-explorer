@@ -1,10 +1,22 @@
 # Cloudflare staging deployment
 
-## Provisioning status (2026-12-03)
+## Current status (2026-12-03)
 
-A dedicated D1 database and Worker named `hokkien-explorer-staging` have been created in Cloudflare. Both existing SQL migrations were executed successfully via the D1 API, and all seven application tables verified. The migrations are idempotent; Wrangler may record/reapply them when first run. No real user records or keys have been inserted.
+The independent hokkien-explorer-staging Worker and D1 database are provisioned. Both existing SQL migrations were applied via D1 API and all seven application tables verified. The compiled v0.7.3 application is deployed at https://hokkien-explorer-staging.cuitxpsy.workers.dev/ . GitHub OAuth and AI are enabled for allowlisted testers. Preview URLs are disabled. Runtime secrets GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET and VAULT_MASTER_KEY exist; never document their values. See PROJECT_STATE.md for verification status.
 
-The Worker currently serves a temporary provisioning response (source: worker/staging-bootstrap.mjs); it is NOT the compiled application. Its initial D1 binding was configured, workers.dev enabled and preview URLs disabled. Login and AI are not enabled. The intended origin is https://hokkien-explorer-staging.cuitxpsy.workers.dev .
+Workers Builds is already connected to main. Current build command:
+
+```sh
+python3 -m unittest discover -s test -p 'test_*.py' && python3 scripts/import_dictionary.py && npm test && npm run build && STAGING_ORIGIN=https://hokkien-explorer-staging.cuitxpsy.workers.dev node scripts/staging-config.mjs
+```
+
+Current deploy command:
+
+```sh
+npx wrangler@4.170.0 deploy --config wrangler.staging.generated.json --keep-vars && node scripts/smoke.mjs https://hokkien-explorer-staging.cuitxpsy.workers.dev
+```
+
+Existing build variables: NODE_VERSION=22, STAGING_D1_ID (existing D1 binding), STAGING_TESTER_IDS (existing allowlist), STAGING_ENABLE_AI=true, EXPECT_LOGIN=true, EXPECT_AI=true. Do not replace IDs, allowlist or runtime secrets on routine deployments. Keep existing D1 and preserve --keep-vars. The setup instructions below are historical/provisioning guidance only; do not repeat provisioning for the existing test environment.
 
 ## Recommended: connect existing Worker to GitHub via Workers Builds
 
