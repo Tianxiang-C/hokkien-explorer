@@ -18,6 +18,10 @@ npx wrangler@4.170.0 deploy --config wrangler.staging.generated.json --keep-vars
 
 Existing build variables: NODE_VERSION=22, STAGING_D1_ID (existing D1 binding), STAGING_TESTER_IDS (existing allowlist), STAGING_ENABLE_AI=true, EXPECT_LOGIN=true, EXPECT_AI=true. Do not replace IDs, allowlist or runtime secrets on routine deployments. Keep existing D1 and preserve --keep-vars. The setup instructions below are historical/provisioning guidance only; do not repeat provisioning for the existing test environment.
 
+## AI conversation migration (phase 1)
+
+Apply `migrations/0003_ai_conversations.sql` to the existing staging D1 before deploying the conversation API. It is additive and idempotent. Verify the table/index and cascade foreign key; do not reset the database or replay old migrations blindly. Native Workers Builds does not apply SQL migrations. Keep the new table on Worker rollback. See `docs/ai-conversations.md` and PROJECT_STATE.md for actual status.
+
 ## Recommended: connect existing Worker to GitHub via Workers Builds
 
 The Cloudflare MCP connection can create Workers and D1 resources but does not expose the custom Authorization header required by the direct static assets upload session. Native Workers Builds can build and upload the complete application without manually transferring its assets or adding a deployment token to GitHub. The GitHub connection requires the user's one-time authorization in Cloudflare. Do not alter the existing unrelated Workers.

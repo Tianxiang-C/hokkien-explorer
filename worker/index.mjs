@@ -1,3 +1,4 @@
+import {conversationRoute} from './conversations.mjs'
 import {seal,unseal,validMaster,validKey,supportedProvider} from './vault.mjs'
 import {cleanRecord} from '../src/record.mjs'
 import { words } from '../src/core.mjs'
@@ -80,6 +81,7 @@ export async function handle(req,env){
  await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await hashToken(cookie(req,SID))).run()
  const r=json({ok:true});r.headers.append('Set-Cookie',secureCookie(SID,'',0));return r
  }
+ if(path==='/api/conversations'||path.startsWith('/api/conversations/'))return conversationRoute(req,env.DB,u.id,id=>knownWordId(id,env))
  if(path==='/api/bookmarks'&&method==='GET'){
  const r=await env.DB.prepare('SELECT word_id,present,revision FROM bookmarks WHERE user_id=?').bind(u.id).all()
  return json({bookmarks:r.results})

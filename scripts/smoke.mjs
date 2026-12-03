@@ -21,7 +21,7 @@ const sw=await request('/sw.js');assert.equal(sw.status,200);assert.match(await 
 assert.equal((await request('/api/bookmarks')).status,expectedLogin?401:503)
 
 if(expectedLogin){
- for(const path of ['/api/study','/api/keys'])assert.equal((await request(path)).status,401)
+ for(const path of ['/api/study','/api/keys','/api/conversations'])assert.equal((await request(path)).status,401)
  const me=await request('/api/me');assert.equal(me.status,200);assert.deepEqual(await me.json(),{user:null})
  const auth=await request('/api/auth/start');assert.equal(auth.status,302)
  const location=new URL(auth.headers.get('location'))
