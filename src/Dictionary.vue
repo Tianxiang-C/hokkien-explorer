@@ -14,6 +14,6 @@ async function load(){
 <section class="panel"><h2>扩展词典</h2><p class="muted">iTaigi 华台辞典（CC0），不是词频表。点击结果可交给 AI 探索。</p>
 <button v-if="state!=='ready'" @click="load" :disabled="state==='loading'">{{state==='loading'?'载入中…':'载入词典'}}</button>
 <p v-if="state==='error'" role="status">词典文件尚未生成或载入失败。基础词汇仍可使用。</p>
-<template v-if="state==='ready'"><p>{{data.count}} 条源记录 · 搜索最多显示 60 条</p><label for="extended-search">汉字、台罗、华语对应词</label><input id="extended-search" v-model="query" placeholder="输入词汇开始检索"><div class="words"><button v-for="w in results" :key="w.id" class="word" @click="emit('select',w)"><strong>{{w.traditional||w.roman}}</strong><span>{{w.roman}}</span><small>{{w.meaning}}</small></button></div><p v-if="query.trim()&&!results.length">没有匹配词汇。</p></template>
+<template v-if="state==='ready'"><p>{{data.count}} 条源记录 · 搜索最多显示 60 条</p><label for="extended-search">汉字、台罗、普通话对应词</label><input id="extended-search" v-model="query" placeholder="输入词汇开始检索"><div class="words"><button v-for="w in results" :key="w.id" class="word" @click="emit('select',w)"><strong>{{w.traditional||w.roman}}</strong><span>{{w.roman}}</span><small>{{w.meaning}}</small></button></div><p v-if="query.trim()&&!results.length">没有匹配词汇。</p></template>
 <a href="https://github.com/ChhoeTaigi/ChhoeTaigiDatabase" target="_blank" rel="noopener noreferrer">数据来源与授权 ↗</a></section>
 </template>
