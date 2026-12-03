@@ -29,24 +29,40 @@ async function start(env){
  for(const [k,v] of Object.entries({client_id:env.GITHUB_CLIENT_ID,redirect_uri:env.APP_ORIGIN+'/api/auth/callback',state,code_challenge:await pkceChallenge(verifier),code_challenge_method:'S256'}))url.searchParams.set(k,v)
  return redirect(url.toString(),[secureCookie(OAUTH,state,600)])
 }
+// Return bounded diagnostic codes, never upstream bodies, tokens, URLs or exception text.
 async function callback(req,env,url){
  const state=url.searchParams.get('state'), code=url.searchParams.get('code')
  if(!validToken(state)||state!==cookie(req,OAUTH)||!code||code.length>512)return json({error:'invalid_oauth_state'},400)
- const attempt=await env.DB.prepare('DELETE FROM oauth_attempts WHERE state_hash=? AND expires_at>? RETURNING verifier').bind(await hashToken(state),now()).first()
+ let attempt
+ try{attempt=await env.DB.prepare('DELETE FROM oauth_attempts WHERE state_hash=? AND expires_at>? RETURNING verifier').bind(await hashToken(state),now()).first()}catch{return json({error:'oauth_state_storage_failed'},503)}
  if(!attempt)return json({error:'expired_oauth_state'},400)
- const r=await fetch('https://github.com/login/oauth/access_token',{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:env.GITHUB_CLIENT_ID,client_secret:env.GITHUB_CLIENT_SECRET,code,redirect_uri:env.APP_ORIGIN+'/api/auth/callback',code_verifier:attempt.verifier}),redirect:'error',signal:AbortSignal.timeout(15000)})
- if(!r.ok)return json({error:'oauth_exchange_failed'},502)
- const grant=await r.json();if(!grant.access_token)return json({error:'oauth_exchange_failed'},400)
- const pr=await fetch('https://api.github.com/user',{headers:{Authorization:'Bearer '+grant.access_token,Accept:'application/vnd.github+json','User-Agent':'hokkien-explorer'},redirect:'error',signal:AbortSignal.timeout(15000)})
- if(!pr.ok)return json({error:'oauth_profile_failed'},502)
- const p=await pr.json();if(!Number.isSafeInteger(p.id)||typeof p.login!=='string')return json({error:'oauth_profile_invalid'},502)
+ let grant
+ try{
+ const body=new URLSearchParams({client_id:env.GITHUB_CLIENT_ID,client_secret:env.GITHUB_CLIENT_SECRET,code,redirect_uri:env.APP_ORIGIN+'/api/auth/callback',code_verifier:attempt.verifier}).toString()
+ const r=await fetch('https://github.com/login/oauth/access_token',{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':'hokkien-explorer'},body,redirect:'manual',signal:AbortSignal.timeout(15000)})
+ if(!r.ok)return json({error:'oauth_exchange_http_failed'},502)
+ grant=await r.json()
+ }catch{return json({error:'oauth_exchange_transport_failed'},502)}
+ if(typeof grant?.access_token!=='string'||!grant.access_token){
+ const known=['incorrect_client_credentials','bad_verification_code','redirect_uri_mismatch','unverified_user_email','access_denied','incorrect_code_verifier']
+ return json({error:'oauth_exchange_failed',reason:known.includes(grant?.error)?grant.error:'provider_rejected'},400)
+ }
+ let p
+ try{
+ const pr=await fetch('https://api.github.com/user',{headers:{Authorization:'Bearer '+grant.access_token,Accept:'application/vnd.github+json','User-Agent':'hokkien-explorer','X-GitHub-Api-Version':'2022-11-28'},redirect:'manual',signal:AbortSignal.timeout(15000)})
+ if(!pr.ok)return json({error:'oauth_profile_http_failed'},502)
+ p=await pr.json()
+ }catch{return json({error:'oauth_profile_transport_failed'},502)}
+ if(!Number.isSafeInteger(p?.id)||typeof p.login!=='string')return json({error:'oauth_profile_invalid'},502)
  if(!permitted(env,p.id))return json({error:'tester_not_allowed'},403)
+ try{
  const id='github:'+p.id,token=randomToken(),old=cookie(req,SID)
  await env.DB.batch([
  env.DB.prepare('INSERT INTO users(id,login,created_at) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET login=excluded.login').bind(id,p.login,now()),
  env.DB.prepare('DELETE FROM sessions WHERE expires_at<=? OR token_hash=?').bind(now(),validToken(old)?await hashToken(old):''),
  env.DB.prepare('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)').bind(await hashToken(token),id,now()+604800)])
  return redirect(env.APP_ORIGIN+'/',[secureCookie(SID,token,604800),secureCookie(OAUTH,'',0)])
+ }catch{return json({error:'oauth_session_storage_failed'},503)}
 }
 export async function handle(req,env){
  const url=new URL(req.url),path=url.pathname,method=req.method
