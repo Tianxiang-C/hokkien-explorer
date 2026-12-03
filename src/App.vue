@@ -3,6 +3,8 @@ import { computed, ref, watch, onMounted } from 'vue'
 import { words, searchWords, providers, tasks, buildPrompt, dictionaryUrl } from './core.mjs'
 import Dictionary from './Dictionary.vue'
 import StudyCard from './StudyCard.vue'
+import {boundedHistory} from './conversation.mjs'
+import {cleanRecord,sameRecord} from './record.mjs'
 import {validStudyId,loadStudy,scheduleReview,dueWords,nextCore} from './study.mjs'
 const query=ref(''), category=ref('全部'), onlySaved=ref(false)
 const selected=ref(words[0]), provider=ref('chatgpt-plan'), task=ref(tasks[0]), question=ref('')
@@ -11,7 +13,12 @@ const account=ref<{id:string,login:string}|null>(null), loginEnabled=ref(false),
 const cloudRows=ref<Record<string,{present:number,revision:number}>>({})
 const busy=ref(false), cloudReady=ref(false), aiBusy=ref(false), answer=ref(''), aiError=ref(''), apiKey=ref(''), model=ref('')
 const modelOptions:Record<string,string[]>={deepseek:['deepseek-flash','deepseek-v4-pro','deepseek-chat','deepseek-reasoner'],gemini:['gemini-2.5-flash','gemini-2.5-pro','gemini-2.5-flash-lite','gemini-3-flash-preview'],'openai-api':['gpt-5-mini','gpt-5','gpt-4.1-mini','gpt-4.1']}
-watch(provider,p=>{model.value=modelOptions[p]?.[0]||'';apiKey.value='';answer.value='';aiError.value=''})
+const turns=ref<any[]>([]), vaultEnabled=ref(false), savedProviders=ref<string[]>([])
+const providerReady=computed(()=>savedProviders.value.includes(provider.value))
+async function loadKeys(){const d=await api('keys');vaultEnabled.value=d.enabled;savedProviders.value=d.providers}
+async function storeKey(){if(!vaultEnabled.value||!apiKey.value||aiBusy.value)return;aiBusy.value=true;try{await api('keys','PUT',{provider:provider.value,key:apiKey.value});await loadKeys();notice.value='密钥已加密保存。';apiKey.value=''}catch{notice.value='密钥保存失败。'}finally{aiBusy.value=false}}
+async function removeKey(){if(aiBusy.value)return;aiBusy.value=true;try{await api('keys','DELETE',{provider:provider.value});await loadKeys();notice.value='已移除云端密钥。'}catch{notice.value='移除失败。'}finally{aiBusy.value=false}}
+watch(provider,p=>{model.value=modelOptions[p]?.[0]||'';apiKey.value='';answer.value='';aiError.value='';turns.value=[]})
 async function api(path:string,method='GET',body?:unknown){
  const r=await fetch('/api/'+path,{method,credentials:'same-origin',cache:'no-store',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)})
  const data=await r.json();if(!r.ok)throw new Error(data.error||'request_failed');return data
@@ -22,14 +29,14 @@ async function refreshCloud(){
  cloudRows.value=Object.fromEntries(d.bookmarks.map((r:any)=>[r.word_id,{present:r.present,revision:r.revision}]))
  cloudReady.value=true
 }
-onMounted(async()=>{try{const status=await api('status');loginEnabled.value=status.login;aiEnabled.value=status.ai;if(status.login){const me=await api('me');account.value=me.user;if(account.value)await refreshCloud()}}catch{notice.value='云端暂不可用；游客记录保留。'}})
+onMounted(async()=>{try{const status=await api('status');loginEnabled.value=status.login;aiEnabled.value=status.ai;if(status.login){const me=await api('me');account.value=me.user;if(account.value){await refreshCloud();await loadKeys()}}}catch{notice.value='云端暂不可用；游客记录保留。'}})
 async function logout(){try{await api('logout','POST');location.reload()}catch{notice.value='退出失败，请重试。'}}
 async function setCloud(id:string,present:boolean){
  const d=await api('bookmarks','PUT',{wordId:id,present,revision:cloudRows.value[id]?.revision||0})
  cloudRows.value={...cloudRows.value,[id]:d.bookmark}
 }
 async function mergeGuest(){if(!account.value||!cloudReady.value||busy.value)return;busy.value=true;try{await refreshCloud();for(const id of saved.value){if(!cloudRows.value[id]?.present)await setCloud(id,true)}notice.value='已将当前浏览器的收藏合并到云端。'}catch{notice.value='合并未全部完成，请刷新云端收藏后重试。';try{await refreshCloud()}catch{}}finally{busy.value=false}}
-async function submitAI(){if(!account.value||!aiEnabled.value||!apiKey.value||aiBusy.value||!model.value)return;aiBusy.value=true;answer.value='';aiError.value='';const request={provider:provider.value,model:model.value,key:apiKey.value,prompt:prompt.value};try{const d=await api('ai','POST',request);answer.value=d.provider+' / '+d.model+'\n\n'+d.text}catch(e){aiError.value=e instanceof Error?e.message:'request_failed'}finally{apiKey.value='';aiBusy.value=false}}
+async function submitAI(){if(!account.value||!aiEnabled.value||(!apiKey.value&&!providerReady.value)||aiBusy.value||!model.value)return;aiBusy.value=true;answer.value='';aiError.value='';const request={provider:provider.value,model:model.value,key:apiKey.value,useSavedKey:!apiKey.value,prompt:prompt.value,history:boundedHistory(turns.value)};try{const d=await api('ai','POST',request);answer.value=d.provider+' / '+d.model+'\n\n'+d.text;turns.value=[...turns.value,{role:'user',content:request.prompt},{role:'assistant',content:d.text,model:d.model}].slice(-20);question.value=''}catch(e){aiError.value=e instanceof Error?e.message:'request_failed'}finally{apiKey.value='';aiBusy.value=false}}
 
 const extended=ref<any[]>([])
 const studyScope=computed(()=>account.value?'hokkien-study:v1:'+account.value.id:'hokkien-study:v1:guest')
@@ -42,8 +49,38 @@ const due=computed(()=>dueWords(allWords.value,study.value,reviewTime.value))
 const next=computed(()=>nextCore(study.value))
 const collection=computed(()=>allWords.value.filter(w=>activeSaved.value.includes(w.id)))
 const reviewedCount=computed(()=>Object.values(study.value).filter(r=>r.reviews>0).length)
-function choose(w:any){selected.value=w;notice.value='';answer.value='';aiError.value=''}
-function saveStudy(patch:any){const id=selected.value.id;if(!validStudyId(id))return;const changed={...study.value,[id]:{...study.value[id],...patch}};try{localStorage.setItem(studyScope.value,JSON.stringify(changed));study.value=changed;notice.value='学习记录已保存在当前浏览器。'}catch{notice.value='学习记录保存失败。'}}
+function choose(w:any){if(aiBusy.value)return;selected.value=w;notice.value='';answer.value='';aiError.value='';turns.value=[];question.value=''}
+function saveStudy(patch:any){if(studySyncBusy.value)return;const id=selected.value.id;if(!validStudyId(id))return;try{const changed={...study.value,[id]:cleanRecord({...study.value[id],...patch})};localStorage.setItem(studyScope.value,JSON.stringify(changed));study.value=changed;notice.value='学习记录已保存在当前浏览器。'}catch{notice.value='学习记录保存失败。'}}
+const studySyncBusy=ref(false), syncConflicts=ref<any[]>([])
+const revisionScope=computed(()=>studyScope.value+':sync-base')
+function readBase(){try{return JSON.parse(localStorage.getItem(revisionScope.value)||'{}')}catch{return {}}}
+async function syncStudy(){
+ if(!account.value||studySyncBusy.value)return
+ studySyncBusy.value=true;syncConflicts.value=[]
+ try{
+ const base=readBase(), local={...study.value}, remote=await api('study'), rows=Object.fromEntries(remote.records.map((r:any)=>[r.wordId,r])) as Record<string,any>
+ const conflicts:any[]=[]
+ for(const id of new Set([...Object.keys(local),...Object.keys(rows)])){
+  const l=local[id],r=rows[id],b=base[id]
+  if(!l&&r){local[id]=r.record;base[id]={revision:r.revision,record:r.record};continue}
+  if(r&&sameRecord(l,r.record)){base[id]={revision:r.revision,record:r.record};continue}
+  if(r&&b&&sameRecord(l,b.record)){local[id]=r.record;base[id]={revision:r.revision,record:r.record};continue}
+  if(!r||b&&r.revision===b.revision){try{const d=await api('study','PUT',{wordId:id,record:cleanRecord(l),revision:r?.revision||0});base[id]={revision:d.revision,record:d.record};continue}catch(e){if(!(e instanceof Error)||e.message!=='revision_conflict')throw e;conflicts.push({id,local:l,remote:null});continue}}
+  conflicts.push({id,local:l,remote:r.record,revision:r.revision})
+ }
+ localStorage.setItem(studyScope.value,JSON.stringify(local));study.value=local;localStorage.setItem(revisionScope.value,JSON.stringify(base));syncConflicts.value=conflicts
+ notice.value=conflicts.length?'存在冲突：请保留本地或云端版本。':'学习记录同步完成。'
+ }catch{notice.value='学习记录同步未完成，请重试；本地记录保留。'}finally{studySyncBusy.value=false}
+}
+async function resolveStudy(c:any,keepLocal:boolean){
+ if(studySyncBusy.value||!account.value)return;studySyncBusy.value=true
+ try{const remote=await api('study');const row=remote.records.find((r:any)=>r.wordId===c.id)
+ if(!row||!c.revision||row.revision!==c.revision){notice.value='云端版本已变化，请重新同步。';return}
+ const record=keepLocal?(await api('study','PUT',{wordId:c.id,record:cleanRecord(study.value[c.id]),revision:row.revision})):row
+ const base=readBase();base[c.id]={revision:record.revision,record:record.record}
+ const local={...study.value,[c.id]:record.record};localStorage.setItem(studyScope.value,JSON.stringify(local));study.value=local;localStorage.setItem(revisionScope.value,JSON.stringify(base));syncConflicts.value=syncConflicts.value.filter(x=>x.id!==c.id)
+ }catch{notice.value='冲突处理失败，请重新同步。'}finally{studySyncBusy.value=false}
+}
 function rate(r:string){saveStudy(scheduleReview(selectedRecord.value,r));reviewTime.value=Date.now()}
 function selectDue(){reviewTime.value=Date.now();if(due.value.length)choose(due.value[0]);else notice.value='当前已载入词汇没有到期复习。'}
 function selectNext(){if(next.value)choose(next.value)}
@@ -59,15 +96,15 @@ const results=computed(()=>searchWords(query.value,category.value).filter(w=>!on
 const prompt=computed(()=>buildPrompt(selected.value,task.value,question.value))
 const currentProvider=computed(()=>providers.find(p=>p.id===provider.value))
 async function toggle(){const id=selected.value.id;if(!account.value){saved.value=saved.value.includes(id)?saved.value.filter(x=>x!==id):[...saved.value,id];return}if(busy.value||!cloudReady.value)return;busy.value=true;try{await setCloud(id,!activeSaved.value.includes(id))}catch{notice.value='同步失败或发生版本冲突，请重试。';try{await refreshCloud()}catch{}}finally{busy.value=false}}
-function random(){const pool=results.value.filter(w=>w.id!==selected.value.id);if(pool.length)selected.value=pool[Math.floor(Math.random()*pool.length)]}
+function random(){const pool=results.value.filter(w=>w.id!==selected.value.id);if(pool.length)choose(pool[Math.floor(Math.random()*pool.length)])}
 async function copy(){try{await navigator.clipboard.writeText(prompt.value);notice.value='已复制学习提示。'}catch{notice.value='复制失败，请手动选择下方提示。'}}
 function exportSaved(){const blob=new Blob([JSON.stringify({version:1,bookmarks:activeSaved.value},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='hokkien-bookmarks.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 </script>
 <template>
-<header><div><small>HOKKIEN EXPLORER · v0.4 开发预览</small><h1>闽南语探索</h1><p>从一个词开始，理解一种语言。</p></div><div class="account"><template v-if="account"><strong>{{account.login}}</strong><br><small>{{cloudReady?'云端收藏':'云端收藏未加载'}}</small><br><button @click="logout">退出</button></template><template v-else>游客模式<br><a v-if="loginEnabled" href="/api/auth/start">GitHub 登录</a><small v-else>云端登录未配置</small></template></div></header>
+<header><div><small>HOKKIEN EXPLORER · v0.5 开发预览</small><h1>闽南语探索</h1><p>从一个词开始，理解一种语言。</p></div><div class="account"><template v-if="account"><strong>{{account.login}}</strong><br><small>{{cloudReady?'云端收藏':'云端收藏未加载'}}</small><br><button @click="logout">退出</button></template><template v-else>游客模式<br><a v-if="loginEnabled" href="/api/auth/start">GitHub 登录</a><small v-else>云端登录未配置</small></template></div></header>
 <main>
 <section class="banner">台湾台语 · 核心示例词与独立扩展词典；暂无真实词频排序。真人录音可通过官方词典查阅。</section>
-<section class="panel" style="margin-bottom:20px"><h2>今日学习</h2><p>已复习 {{reviewedCount}} 词 · 已载入词汇到期 {{due.length}} 词 · 基础学习路径 {{words.filter(w=>study[w.id]?.reviews).length}} / {{words.length}}</p><div class="controls"><button @click="selectNext" :disabled="!next">下一个基础词</button><button @click="selectDue">刷新并开始到期复习</button><button @click="exportStudy">导出学习记录</button></div><small>扩展词条需要先载入扩展词典才会进入复习队列；笔记和复习记录暂不云同步。</small></section><div class="layout">
+<section class="panel" style="margin-bottom:20px"><h2>今日学习</h2><p>已复习 {{reviewedCount}} 词 · 已载入词汇到期 {{due.length}} 词 · 基础学习路径 {{words.filter(w=>study[w.id]?.reviews).length}} / {{words.length}}</p><div class="controls"><button @click="selectNext" :disabled="!next">下一个基础词</button><button @click="selectDue">刷新并开始到期复习</button><button @click="exportStudy">导出学习记录</button><button v-if="account" @click="syncStudy" :disabled="studySyncBusy">同步学习记录</button></div><small>扩展词条需要先载入扩展词典才会进入复习队列；笔记、例句和复习记录可登录后手动同步。</small><article v-for="c in syncConflicts" :key="c.id" class="example"><strong>同步冲突：{{c.id}}</strong><details><summary>查看本地与云端内容</summary><pre style="white-space:pre-wrap">{{JSON.stringify(c.local,null,2)}}\n云端：{{JSON.stringify(c.remote,null,2)}}</pre></details><button @click="resolveStudy(c,true)" :disabled="studySyncBusy||!c.revision">保留本地</button><button @click="resolveStudy(c,false)" :disabled="studySyncBusy||!c.revision">保留云端</button></article></section><div class="layout">
 <section class="panel"><h2>词汇探索</h2><label for="q">搜索汉字、台罗或释义</label><input id="q" v-model="query" placeholder="例如：知影 / tsai-iann" />
 <div class="controls"><select v-model="category" aria-label="词汇类别"><option v-for="c in categories" :key="c">{{c}}</option></select><button @click="random" :disabled="results.length<2">随机探索</button></div>
 <label class="inline"><input type="checkbox" v-model="onlySaved"> 只看收藏（{{activeSaved.length}}）</label>
@@ -75,12 +112,12 @@ function exportSaved(){const blob=new Blob([JSON.stringify({version:1,bookmarks:
 <div class="words"><button v-for="w in results" :key="w.id" class="word" :class="{active:selected.id===w.id}" :aria-pressed="selected.id===w.id" @click="choose(w)"><strong>{{w.traditional}}</strong><span>{{w.roman}}</span><small>{{w.meaning}}</small></button></div>
 <button @click="exportSaved" :disabled="!!account&&!cloudReady">导出收藏 JSON</button><template v-if="account"><button @click="refreshCloud().catch(()=>notice='刷新失败')" :disabled="busy">刷新云端收藏</button><button @click="mergeGuest" :disabled="busy||!cloudReady||!saved.length">合并本地游客收藏</button></template><Dictionary @select="choose" @loaded="extended=$event" /><h2>个人收藏</h2><p>已载入 {{collection.length}} / {{activeSaved.length}} 条；扩展收藏需先载入扩展词典。</p><div class="words"><button v-for="w in collection" :key="w.id" class="word" @click="choose(w)"><strong>{{w.traditional||w.roman}}</strong><span>{{w.roman}}</span><small>{{w.meaning}}</small></button></div></section>
 <div class="right"><section class="panel"><div class="controls"><small>{{selected.category}} · 台湾台语</small><button @click="toggle" :disabled="busy|| (!!account&&!cloudReady)">{{activeSaved.includes(selected.id)?'取消收藏':'收藏词汇'}}</button></div><h2 class="headword">{{selected.traditional}}</h2><p class="roman">{{selected.roman}}</p><p>{{selected.meaning}}</p><p v-if="selected.source==='itaigi-cc0'" class="muted">来源：iTaigi 华台辞典 · CC0 · {{selected.id}}</p><a :href="dictionaryUrl(selected)" target="_blank" rel="noopener noreferrer">在官方有声词典搜索此词、核查发音和用法 ↗</a></section>
-<StudyCard :word="selected" :record="selectedRecord" :local-scope="studyScope" @rate="rate" @note="saveStudy" @example-task="exampleTask" />
+<StudyCard :word="selected" :record="selectedRecord" :local-scope="studyScope" :disabled="studySyncBusy" @rate="rate" @note="saveStudy" @example-task="exampleTask" />
 <section class="panel"><h2>AI 学习助手</h2><p class="muted">登录且服务器启用 AI 后，可使用自己的 API Key 请求模型。也可复制提示到 ChatGPT。</p>
 <label for="provider">AI 服务</label><select id="provider" v-model="provider" :disabled="aiBusy"><option v-for="p in providers" :key="p.id" :value="p.id">{{p.label}} · {{p.billing}}</option></select><small>{{currentProvider?.status==='experimental'?'订阅授权待验证，不代表已经连接。':'使用自己的 API Key；实际模型可用性以供应商为准。'}}</small>
 <label for="task">学习任务</label><select id="task" v-model="task"><option v-for="t in tasks" :key="t">{{t}}</option></select>
 <label for="question">补充问题（可选）</label><textarea id="question" v-model="question" maxlength="2000" rows="2"></textarea>
 <label for="prompt">生成的学习提示</label><textarea id="prompt" :value="prompt" readonly rows="7"></textarea>
-<div class="controls"><button class="primary" @click="copy">复制提示</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">打开 ChatGPT ↗</a></div><template v-if="account&&aiEnabled&&modelOptions[provider]"><label for="model">模型</label><select id="model" v-model="model" :disabled="aiBusy"><option v-for="m in modelOptions[provider]" :key="m">{{m}}</option></select><label for="key">本次请求的 API Key（不保存）</label><input id="key" type="password" v-model="apiKey" autocomplete="off" :disabled="aiBusy"><p class="muted">发送后，当前词条和问题将交给所选供应商处理，可能产生费用。不会自动切换模型。</p><button class="primary" @click="submitAI" :disabled="aiBusy||!apiKey">{{aiBusy?'请求中…':'同意并请求 AI'}}</button><p role="alert">{{aiError}}</p><pre v-if="answer" style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit">{{answer}}</pre></template><p role="status">{{notice}}</p></section></div>
-</div></main><footer>开源开发预览 · 游客收藏保存在当前浏览器 · 登录后使用云端收藏 · API Key 仅用于当前请求</footer>
+<div class="controls"><button class="primary" @click="copy">复制提示</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">打开 ChatGPT ↗</a></div><template v-if="account&&aiEnabled&&modelOptions[provider]"><label for="model">模型</label><select id="model" v-model="model" :disabled="aiBusy"><option v-for="m in modelOptions[provider]" :key="m">{{m}}</option></select><label for="key">API Key（可选加密保存）</label><input id="key" type="password" v-model="apiKey" autocomplete="off" :disabled="aiBusy"><p v-if="providerReady">此服务已有加密保存的密钥。</p><div class="controls" v-if="vaultEnabled"><button @click="storeKey" :disabled="aiBusy||!apiKey">加密保存密钥</button><button v-if="providerReady" @click="removeKey" :disabled="aiBusy">移除已保存密钥</button></div><p class="muted">发送当前词条、问题及近期对话给所选供应商，可能产生费用。切换供应商或词条会清空当前对话；不会自动切换模型。</p><button @click="turns=[];answer=''" :disabled="aiBusy">清空对话</button><button class="primary" @click="submitAI" :disabled="aiBusy||(!apiKey&&!providerReady)">{{aiBusy?'请求中…':'同意并请求 AI'}}</button><p role="alert">{{aiError}}</p><div v-for="(turn,i) in turns" :key="i" class="example"><small>{{turn.role==='user'?'学习问题':turn.model+' · AI 生成，待核查'}}</small><details v-if="turn.role==='user'"><summary>查看完整提示</summary><pre style="white-space:pre-wrap">{{turn.content}}</pre></details><pre v-else style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit">{{turn.content}}</pre></div></template><p role="status">{{notice}}</p></section></div>
+</div></main><footer>开源开发预览 · 游客收藏保存在当前浏览器 · 登录后使用云端收藏 · API Key 可选择加密保存</footer>
 </template>
