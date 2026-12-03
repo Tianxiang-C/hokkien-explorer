@@ -1,0 +1,48 @@
+name: Deploy staging
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hokkien-staging
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: python3 -m unittest discover -s test -p 'test_*.py'
+      - run: python3 scripts/import_dictionary.py
+      - run: npm test
+      - run: npm run build
+      - name: Generate isolated staging configuration
+        run: node scripts/staging-config.mjs
+        env:
+          STAGING_ORIGIN: ${{ vars.STAGING_ORIGIN }}
+          STAGING_D1_ID: ${{ vars.STAGING_D1_ID }}
+          STAGING_TESTER_IDS: ${{ vars.STAGING_TESTER_IDS }}
+          STAGING_ENABLE_AI: ${{ vars.STAGING_ENABLE_AI }}
+      - name: Apply migrations and deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          STAGING_D1_ID: ${{ vars.STAGING_D1_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID"
+          if [ -n "$STAGING_D1_ID" ]; then
+            npx --yes wrangler@4 d1 migrations apply DB --remote --config wrangler.staging.generated.json
+          fi
+          npx --yes wrangler@4 deploy --config wrangler.staging.generated.json --keep-vars
+      - name: Verify deployed HTTP endpoints
+        env:
+          STAGING_ORIGIN: ${{ vars.STAGING_ORIGIN }}
+          EXPECT_LOGIN: ${{ vars.STAGING_EXPECT_LOGIN }}
+          EXPECT_AI: ${{ vars.STAGING_ENABLE_AI }}
+        run: node scripts/smoke.mjs "$STAGING_ORIGIN"
