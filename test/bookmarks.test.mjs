@@ -14,7 +14,7 @@ test('bookmark mutations use session identity, preserve tombstones and reject st
   db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(await hashToken(token),id,expires)
  }
  const DB={prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args)??null,all:async()=>({results:db.prepare(sql).all(...args)}),run:async()=>db.prepare(sql).run(...args)}}}}}
- const env={DB,APP_ORIGIN:'https://example.com',GITHUB_CLIENT_ID:'demo',GITHUB_CLIENT_SECRET:'demo'}
+ const env={DB,ASSETS:{fetch:async()=>Response.json(['itaigi:123'])},APP_ORIGIN:'https://example.com',GITHUB_CLIENT_ID:'demo',GITHUB_CLIENT_SECRET:'demo'}
  const call=(token,path='bookmarks',method='GET',body)=>worker.fetch(new Request('https://example.com/api/'+path,{method,headers:{Cookie:'__Host-hokkien-session='+token,Origin:'https://example.com',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined}),env)
  const put=(token,present,revision)=>call(token,'bookmarks','PUT',{wordId:'gua',present,revision,userId:'github:2'})
  let r=await put(a,true,0);assert.equal(r.status,200);assert.equal((await r.json()).bookmark.revision,1)
@@ -24,6 +24,9 @@ test('bookmark mutations use session identity, preserve tombstones and reject st
  assert.equal((await put(a,true,0)).status,409)
  r=await put(a,true,2);assert.equal(r.status,200)
  assert.equal((await put(b,true,0)).status,200)
+ r=await call(a,'bookmarks','PUT',{wordId:'itaigi:123',present:true,revision:0});assert.equal(r.status,200)
+ assert.equal((await call(a,'bookmarks','PUT',{wordId:'itaigi:unknown',present:true,revision:0})).status,400)
+ assert.ok((await (await call(a)).json()).bookmarks.some(r=>r.word_id==='itaigi:123'))
  r=await call(a,'account','DELETE');assert.equal(r.status,200)
  assert.equal((await call(a)).status,401)
  assert.equal((await (await call(b)).json()).bookmarks[0].present,1)
