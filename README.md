@@ -2,12 +2,13 @@
 
 An open-source Hokkien learning platform for vocabulary exploration, pronunciation, contextual learning, and spaced repetition.
 
-## v0.1.0 开发预览
+## v0.2 开发预览
 
 - 18 条独立编写的台湾台语示例词；不代表真实词频排名。
 - 简繁汉字、台罗拼音及释义搜索、分类、随机探索。
 - 当前浏览器本地收藏及 JSON 导出。
-- 结合词条生成学习提示，可复制到 ChatGPT；尚未直接调用任何 AI 服务。
+- 结合词条生成学习提示，可复制到 ChatGPT。已编写 DeepSeek、Gemini、OpenAI API 适配器，需登录、服务器配置和真实凭据验证后使用；SIWC 未启用。
+- GitHub OAuth、D1 会话与收藏同步、版本冲突处理、账号删除 API。尚未配置实际云端资源；游客功能独立运行。
 - GitHub Actions 单元测试及构建检查；Cloudflare 静态部署配置，尚未绑定生产环境。
 
 ## 本地运行
@@ -26,5 +27,6 @@ npm run build
 
 - [技术架构](docs/architecture.md)
 - [数据来源与授权](docs/data-sources.md)
+- [Cloudflare 开发部署说明](docs/cloudflare-setup.md)
 
-代码与第三方词典、音频的授权分别管理。当前不接收用户 API Key，不要求登录，不进行远程同步。
+代码与第三方词典、音频的授权分别管理。游客模式不要求登录。云端 AI 启用后，API Key 仅用于当前请求，不持久化；不要将任何真实凭据提交至仓库。当前没有生产部署。
