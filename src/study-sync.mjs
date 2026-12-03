@@ -63,7 +63,7 @@ export async function reconcileStudy(initial,api,commit){
   const local=state.records[id],base=state.base[id];let r=rows[id]
   const action=studyDecision(local,base,r)
   if(action==='none')continue
-  if(action==='pull'||action==='ack'){if(!base||base.revision!==r.revision||!sameRecord(local,r.record))update(id,r.record,r.revision);continue}
+  if(action==='pull'||action==='ack'){if(!local||!base||base.revision!==r.revision||!sameRecord(local,r.record))update(id,r.record,r.revision);continue}
   if(action==='conflict'){conflicts.push(studyConflict(id,local,r));continue}
   try{const d=await api('study','PUT',{wordId:id,record:cleanLocalRecord(local),revision:r?.revision??0});update(id,d.record,d.revision)}
   catch(e){
