@@ -12,3 +12,7 @@ Do not deploy until the D1 integration tests, UI wiring and security review are 
 No resources have been provisioned by this commit. The D1 binding and secrets deliberately remain absent from tracked config. User notes, examples and reviews support manual revisioned sync; test conflict resolution and account deletion before launch. Fully automatic offline sync and key rotation are later tasks. Initial bookmark API uses per-item revisions and returns 409 on stale changes; client reconciliation and integration tests are required.
 
 Local browser records may survive logout and account deletion; disclose this on shared devices and add local-data removal UI before public launch. Protect the Worker master secret, restrict operational access, disable request-body logging, and test vault with separate accounts before enabling real keys.
+
+## PWA validation
+
+Build with npm run build; the output includes manifest.webmanifest, PNG icons and generated sw.js. On the HTTPS staging origin, test install on Edge/Chrome and Safari, warm dictionary cache, offline reload and new build activation. Verify /api/* is never stored in Cache Storage and offline reload does not restore a previously signed-in identity. The staging account, vault and D1 tests remain required before public deployment. No official audio is cached by this implementation.
