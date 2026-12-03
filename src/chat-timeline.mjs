@@ -13,10 +13,15 @@ export function mergeChatTimeline(turns,rounds){
    out.push({key:'web-user:'+r.id,role:'user',display:r.question,web:true})
    out.push({key:'web-answer:'+r.id,role:'assistant',model:r.reply.model,groundingReply:r.reply,web:true})
   }
-  if(i<turns.length)out.push({...turns[i],key:'normal:'+i,normalIndex:i})
+  if(i<turns.length){
+   const t=turns[i],g=t.role==='assistant'?t.grounding:turns[i+1]?.grounding
+   out.push({...t,key:'normal:'+i,normalIndex:i,...(g?{web:true}:{}),...(t.role==='assistant'&&g?{groundingReply:{provider:'deepseek',model:t.model,text:t.content,grounding:g},persistent:true}:{})})
+  }
  }
  return out
 }
 export function sendMode({webEnabled,mode,normalReady,webReady}){
  return webEnabled&&mode==='free'?(webReady?'web':null):(normalReady?'normal':null)
 }
+
+export function deepSeekContext(provider,turns){return provider==='deepseek'?turns:[]}

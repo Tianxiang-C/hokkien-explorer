@@ -1,3 +1,4 @@
+import {cleanSavedGrounding} from './saved-grounding.mjs'
 // Conversation storage is separate from provider calls and the encrypted key vault.
 export const MAX_CONVERSATIONS=50
 export const MAX_TURNS=80
@@ -10,7 +11,15 @@ export function cleanConversation(b){
  if(b.mode==='free'?b.wordId!==null:!string(b.wordId,120))throw Error('invalid_conversation')
  if(!Array.isArray(b.turns)||b.turns.length%2||b.turns.length>MAX_TURNS)throw Error('invalid_conversation')
  const turns=b.turns.map((m,i)=>{
-  if(i%2){if(!fields(m,['role','content','model'])||m.role!=='assistant'||!string(m.content,24000)||!string(m.model,100))throw Error('invalid_conversation');return {role:'assistant',content:m.content,model:m.model}}
+  if(i%2){
+   if(!fields(m,['role','content','model','grounding'])||m.role!=='assistant'||!string(m.content,24000)||!string(m.model,100))throw Error('invalid_conversation')
+   const out={role:'assistant',content:m.content,model:m.model}
+   if(Object.hasOwn(m,'grounding')){
+    if(b.provider!=='deepseek'||b.mode!=='free'||m.model!=='deepseek-flash')throw Error('invalid_conversation')
+    out.grounding=cleanSavedGrounding(m.grounding,m.content)
+   }
+   return out
+  }
   if(!fields(m,['role','content','display'])||m.role!=='user'||!string(m.content,6000)||!string(m.display,2000))throw Error('invalid_conversation')
   return {role:'user',content:m.content,display:m.display}
  })

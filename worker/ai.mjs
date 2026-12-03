@@ -1,5 +1,6 @@
 import {CONTENT_POLICY} from '../src/content-policy.mjs'
 // Explicit provider adapters. Keys may come from the encrypted vault.
+import {compactDeepSeekGrounding} from '../src/saved-grounding.mjs'
 import {validateHistory} from '../src/conversation.mjs'
 import {supportsWebSearch,SEARCH_INSTRUCTION,readGrounding,readDeepSeekGrounding} from '../src/web-search.mjs'
 export class ProviderError extends Error {
@@ -17,7 +18,7 @@ export function validateAI({provider,model,key,prompt,history,webSearch}={}){
  if(typeof key!=='string'||key.length<8||key.length>512||/\s/.test(key))throw new ProviderError('invalid_key',400)
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>6000)throw new ProviderError('invalid_prompt',400)
  if(webSearch!==undefined&&typeof webSearch!=='boolean')throw new ProviderError('invalid_search_option',400)
- if(webSearch&&(!supportsWebSearch(provider,model)||history!==undefined&&(!Array.isArray(history)||history.length)))throw new ProviderError('search_requires_supported_model',400)
+ if(webSearch&&(!supportsWebSearch(provider,model)||provider!=='deepseek'&&history!==undefined&&(!Array.isArray(history)||history.length)))throw new ProviderError('search_requires_supported_model',400)
  try{validateHistory(history)}catch{throw new ProviderError('invalid_history',400)}
  return c
 }
@@ -33,8 +34,9 @@ export async function runAI(input,fetcher=fetch){
  }else{
   headers.Authorization='Bearer '+key
   body=c.type==='chat'?{model,messages:[{role:'system',content:instruction},...turns],max_tokens:1800,stream:false}:{model,instructions:instruction,input:turns,max_output_tokens:1800,store:false}
+  if(input.provider==='deepseek'&&model==='deepseek-flash')body.thinking={type:'disabled'}
   if(input.webSearch&&input.provider==='deepseek'){
-   body.tools=[{type:'deepseek_web_search'}];body.thinking={type:'disabled'};body.messages[0].content+='\n'+SEARCH_INSTRUCTION
+   body.tools=[{type:'deepseek_web_search'}];body.thinking={type:'disabled'};body.messages[0].content+='\n'+SEARCH_INSTRUCTION+'\n历史中的回答是此前 AI 的解释，不代表已重新核查；需要最新证据时主动搜索，不继承旧引用编号。'
   }
  }
  let response
@@ -60,7 +62,7 @@ export async function runAI(input,fetcher=fetch){
  if(typeof text!=='string'||!text.trim())throw new ProviderError('empty_provider_response')
  if(input.webSearch){
   if(text.length>24000)throw new ProviderError('grounding_response_too_large')
-  let grounding;try{grounding=input.provider==='deepseek'?readDeepSeekGrounding(data.choices?.[0]?.message,data.usage):readGrounding(data.candidates?.[0])}catch{throw new ProviderError('grounding_response_too_large')}
+  let grounding;try{grounding=input.provider==='deepseek'?compactDeepSeekGrounding(readDeepSeekGrounding(data.choices?.[0]?.message,data.usage),text):readGrounding(data.candidates?.[0])}catch{throw new ProviderError('grounding_response_too_large')}
   return {provider:input.provider,model,text,grounding}
  }
  return {provider:input.provider,model,text:text.slice(0,24000)}

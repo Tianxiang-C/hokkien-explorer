@@ -66,3 +66,20 @@ test('conversation capacity, invalid word and malformed id',async()=>{
   assert.equal((await req(1,'PUT',body)).status,200)
  }finally{sql.close()}
 })
+
+test('DeepSeek grounding round trips through SQLite and remains account isolated',async()=>{
+ const {sql,req}=await fixture()
+ const grounding={status:'sources-returned',sources:[{url:'https://example.com/dict',title:'词典'}],citations:[{end:2,index:1}],limited:false}
+ const web={...body,provider:'deepseek',turns:[body.turns[0],{role:'assistant',content:'词典说明',model:'deepseek-flash',grounding},body.turns[0],{role:'assistant',content:'补充说明',model:'deepseek-flash'}]}
+ try{
+  assert.equal((await req(0,'PUT',web)).status,200)
+  assert.deepEqual((await (await req(0)).json()).conversation.turns,web.turns)
+  assert.equal((await req(1)).status,404)
+  assert.equal((await req(0,'PUT',{...web,revision:1,title:'新标题'})).status,200)
+  assert.equal((await req(0,'PUT',{...web,revision:1})).status,409)
+  assert.deepEqual((await (await req(0)).json()).conversation.turns,web.turns)
+  for(const bad of [{...grounding,signature:'secret'},{...grounding,sources:[{url:'javascript:bad',title:'bad'}]},{...grounding,citations:[{end:999,index:1}]},{...grounding,suggestionHtml:'<script>'}])assert.throws(()=>cleanConversation({...web,turns:[body.turns[0],{...web.turns[1],grounding:bad}]}))
+  assert.throws(()=>cleanConversation({...web,provider:'gemini'}))
+  assert.throws(()=>cleanConversation({...web,mode:'word',wordId:'x'}))
+ }finally{sql.close()}
+})

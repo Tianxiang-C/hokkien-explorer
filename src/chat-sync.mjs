@@ -1,3 +1,4 @@
+import {MAX_GROUNDING_BYTES} from './saved-grounding.mjs'
 import {cleanConversation,validConversationId,MAX_TURNS,MAX_CONVERSATION_BYTES} from './conversation-store.mjs'
 const prefix=account=>'hokkien-chat-draft:v1:'+encodeURIComponent(account)+':'
 export function snapshot(c){
@@ -21,10 +22,10 @@ export function loadDrafts(storage,account){
  return {drafts:drafts.sort((a,b)=>b.updatedAt-a.updatedAt),invalid}
 }
 export function sameSnapshot(a,b){try{const x=snapshot(a),y=snapshot(b);delete x.revision;delete y.revision;return JSON.stringify(x)===JSON.stringify(y)}catch{return false}}
-export function canAppend(turns,prompt,display){
+export function canAppend(turns,prompt,display,{web=false}={}){
  if(turns.length+2>MAX_TURNS||typeof prompt!=='string'||!prompt.trim()||prompt.length>6000||typeof display!=='string'||!display.trim()||display.length>2000)return false
  // Reserve worst-case JSON escaping for the maximum assistant reply and model name.
- const estimate=new TextEncoder().encode(JSON.stringify([...turns,{role:'user',content:prompt,display}])).length+24000*6+1024
+ const estimate=new TextEncoder().encode(JSON.stringify([...turns,{role:'user',content:prompt,display}])).length+24000*6+1024+(web?MAX_GROUNDING_BYTES:0)
  return estimate<=MAX_CONVERSATION_BYTES
 }
 export async function uploadDraft(api,d){
