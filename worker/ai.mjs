@@ -5,7 +5,7 @@ export class ProviderError extends Error {
 }
 const configs={
  deepseek:{url:'https://api.deepseek.com/chat/completions',models:['deepseek-flash','deepseek-v4-pro','deepseek-chat','deepseek-reasoner'],type:'chat'},
- gemini:{url:'https://generativelanguage.googleapis.com/v1beta/models/',models:['gemini-2.5-flash','gemini-2.5-pro','gemini-2.5-flash-lite','gemini-3-flash-preview'],type:'gemini'},
+ gemini:{url:'https://generativelanguage.googleapis.com/v1beta/models/',models:['gemini-3.5-flash-lite','gemini-3.8-flash','gemini-2.5-flash','gemini-2.5-pro','gemini-2.5-flash-lite','gemini-3-flash-preview'],type:'gemini'},
  'openai-api':{url:'https://api.openai.com/v1/responses',models:['gpt-5-mini','gpt-5','gpt-4.1-mini','gpt-4.1'],type:'responses'}
 }
 export function validateAI({provider,model,key,prompt,history}={}){
@@ -30,8 +30,22 @@ export async function runAI(input,fetcher=fetch){
   body=c.type==='chat'?{model,messages:[{role:'system',content:instruction},...turns],max_tokens:1800,stream:false}:{model,instructions:instruction,input:turns,max_output_tokens:1800,store:false}
  }
  let response
- try{response=await fetcher(url,{method:'POST',headers,body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(60000)})}catch{throw new ProviderError('upstream_unreachable')}
- if(!response.ok){const s=response.status;throw new ProviderError(s===401||s===403?'provider_auth_failed':s===429?'provider_rate_limited':s===402?'provider_billing_required':'provider_request_failed',s===429?429:s===401||s===403?403:s===402?402:502)}
+ const signal=AbortSignal.timeout(60000)
+ // Workers with older compatibility dates reject redirect:'error'. Manual mode plus explicit rejection keeps credentials on the allowlisted host.
+ try{response=await fetcher(url,{method:'POST',headers,body:JSON.stringify(body),redirect:'manual',signal})}catch(e){throw new ProviderError(signal.aborted||e?.name==='TimeoutError'?'upstream_timeout':'upstream_unreachable')}
+ if(response.status>=300&&response.status<400)throw new ProviderError('provider_redirect_blocked')
+ if(!response.ok){
+  const s=response.status
+  let code=s===401||s===403?'provider_auth_failed':s===429?'provider_rate_limited':s===402?'provider_billing_required':s===404?'provider_model_unavailable':s===503||s===502||s===504?'provider_temporarily_unavailable':'provider_request_failed'
+  // Only use predefined classifications; never expose upstream messages, headers or request data.
+  if(c.type==='gemini'&&s===400){
+   try{const err=await response.json();const details=Array.isArray(err?.error?.details)?err.error.details:[]
+    if(details.some(d=>d?.reason==='API_KEY_INVALID'||d?.reason==='API_KEY_SERVICE_BLOCKED'))code='provider_auth_failed'
+    else if(typeof err?.error?.message==='string'&&/user location is not supported|country.*not supported|region.*not supported/i.test(err.error.message))code='provider_region_unavailable'
+   }catch{}
+  }
+  throw new ProviderError(code,s===429?429:code==='provider_auth_failed'?403:s===402?402:502)
+ }
  let data
  try{data=await response.json()}catch{throw new ProviderError('invalid_provider_response')}
  const text=c.type==='chat'?data.choices?.[0]?.message?.content:c.type==='gemini'?data.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text??'').join(''):data.output?.filter(x=>x.type==='message').flatMap(x=>x.content??[]).filter(x=>x.type==='output_text').map(x=>x.text).join('')
