@@ -160,3 +160,5 @@ vite.config.ts.timestamp-*
 /public/data/itaigi.json
 /public/data/itaigi.tmp
 __pycache__/
+
+/public/data/itaigi-ids.json
