@@ -4,7 +4,7 @@ Status: proposed implementation baseline, 2026-12-03. No production service or A
 
 ## Product
 
-An open-source, local-first Hokkien learning platform. Initial language variety: Taiwanese Taigi; dialect identifiers allow future Xiamen, Quanzhou and Zhangzhou resources. Traditional Chinese, Simplified Chinese and Tai-lo search; authentic dictionary audio; core vocabulary, contextual exploration, reviews and AI tutoring. Guest users can use the basic dictionary; signed-in users can sync their learning state.
+An open-source, local-first Hokkien learning platform. Initial language variety: Taiwanese Hokkien; dialect identifiers allow future Xiamen, Quanzhou and Zhangzhou resources. Traditional Chinese, Simplified Chinese and Tai-lo search; authentic dictionary audio; core vocabulary, contextual exploration, reviews and AI tutoring. Guest users can use the basic dictionary; signed-in users can sync their learning state.
 
 ## Deployment and accounts
 
@@ -52,3 +52,7 @@ For hosted service: deny unauthenticated AI requests, rate-limit per user, valid
 5. Review scheduling, learning statistics, PWA cache, exports, security review and deployment.
 
 Release gate: tested local and deployed functionality, successful per-user isolation tests, documented data rights, no secret leakage, and no unverified provider displayed as available.
+
+## Terminology
+
+Use 台湾闽南语 (Taiwanese Hokkien) consistently in our interface, documentation and AI-generated explanations. Preserve upstream source identifiers, official URLs, original source records and existing machine-readable dialect IDs for compatibility.
