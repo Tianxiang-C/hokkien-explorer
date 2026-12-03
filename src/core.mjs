@@ -32,12 +32,12 @@ export const providers = Object.freeze([
  {id:'gemini',label:'Gemini',billing:'用户 API Key（按供应商额度）',status:'planned'},
  {id:'openai-api',label:'OpenAI API',billing:'独立计费',status:'planned'}
 ])
-export const tasks=['解释常见用法','比较近义词','生成口语练习','分析句型与变调']
+export const tasks=['解释常见用法','比较近义词','生成口语练习','分析句型与变调','生成例句与逐句解析']
 export function buildPrompt(word,task,question=''){
  const imported=word?.source==='itaigi-cc0'&&/^itaigi:[A-Za-z0-9._-]{1,80}$/.test(word.id)&&['traditional','roman','meaning'].every(k=>typeof word[k]==='string')
  if((!imported&&!words.some(w=>w.id===word?.id))||!tasks.includes(task)) throw new Error('Unknown word or task')
  if(typeof question!=='string'||question.length>2000) throw new Error('Invalid question')
- return ['你是一名台湾台语学习助手。请用简体中文讲解。','目标词：'+word.traditional+'（'+word.roman+'），'+(imported?'词典对应华语：':'示例释义：')+word.meaning+'。','任务：'+task,'补充问题：'+question,imported?'资料来源：iTaigi 华台辞典（CC0），经 ChhoeTaigiDatabase 整理，词条 ID '+word.id+'。原始资料是对照词而非完整释义，不能据此推断未提供的用法。教育部词典核查入口：'+dictionaryUrl(word)+'。区分来源和生成例句；没有访问资料时不要声称核查，不要编造词频、读音、变调或引用。':'以上是独立编写的示例数据，不是已经核验的官方词典引文。请核查权威词典，区分已核实内容和生成例句；不能核实时明确说明，不要编造词频、读音、变调或引用。'].join('\n')
+ return ['你是一名台湾台语学习助手。请用简体中文讲解。','目标词：'+word.traditional+'（'+word.roman+'），'+(imported?'词典对应华语：':'示例释义：')+word.meaning+'。','任务：'+task,task==='生成例句与逐句解析'?'请生成5个短句，逐句提供闽南语汉字、台罗本调拼写、中文翻译、场景、语法说明；标注为 AI 自编待核查例句，不得声称来自语料库，不确定读音请说明。':'','补充问题：'+question,imported?'资料来源：iTaigi 华台辞典（CC0），经 ChhoeTaigiDatabase 整理，词条 ID '+word.id+'。原始资料是对照词而非完整释义，不能据此推断未提供的用法。教育部词典核查入口：'+dictionaryUrl(word)+'。区分来源和生成例句；没有访问资料时不要声称核查，不要编造词频、读音、变调或引用。':'以上是独立编写的示例数据，不是已经核验的官方词典引文。请核查权威词典，区分已核实内容和生成例句；不能核实时明确说明，不要编造词频、读音、变调或引用。'].join('\n')
 }
 export function dictionaryUrl(word){
  return 'https://sutian.moe.edu.tw/zh-hant/tshiau/?lui=tai_su&tsha='+encodeURIComponent(word.traditional||word.roman)
