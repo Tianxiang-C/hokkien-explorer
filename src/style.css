@@ -31,3 +31,6 @@ body{background:#f3f5f1;color:var(--ink)}header,main,footer{max-width:1180px;pad
 
 /* v0.7.4: structured example replies */
 .ai-example-results .example{margin:10px 0;overflow-wrap:anywhere}.ai-example-results .example p{margin:6px 0}.raw-example pre{max-height:280px;overflow:auto;background:#f5f7f4;border:1px solid var(--line);padding:10px;border-radius:8px;font-size:.83rem}.raw-example summary{font-weight:400;color:var(--muted);font-size:.82rem}
+
+/* v0.8.0 conversation history */
+.conversation-history{background:#f5f7f4;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:12px 0}.conversation-history>.controls{margin:0 0 8px}.history-items{max-height:260px;overflow:auto;margin-bottom:8px}.history-row{display:flex;align-items:center;gap:8px;padding:4px 0}.history-title{flex:1;min-width:0;text-align:left;background:white;overflow-wrap:anywhere}.history-title small{display:block}.history-title[aria-pressed=true]{border-color:var(--accent);background:#e5eee9}.history-row>.text-button{flex-shrink:0;font-size:.78rem}.chat-save-status{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 0}.chat-save-status button{font-size:.8rem}

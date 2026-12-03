@@ -1,3 +1,4 @@
+import {CONTENT_POLICY} from '../src/content-policy.mjs'
 // Explicit provider adapters. Keys may come from the encrypted vault.
 import {validateHistory} from '../src/conversation.mjs'
 export class ProviderError extends Error {
@@ -17,7 +18,7 @@ export function validateAI({provider,model,key,prompt,history}={}){
  try{validateHistory(history)}catch{throw new ProviderError('invalid_history',400)}
  return c
 }
-const instruction='You are a Taiwanese Hokkien tutor. Explain in Simplified Chinese, consistently using 台湾闽南语 as the Chinese name of this language variety and 普通话 for Mandarin Chinese. Preserve official source names. Translate idioms naturally only when their meaning is supported; disclose uncertainty rather than inventing figurative meanings. Distinguish independently generated examples from verified dictionary evidence. Do not invent citations, frequency ranks, pronunciation or tone rules; disclose uncertainty.'
+const instruction='You are a Taiwanese Hokkien tutor. Explain in Simplified Chinese, consistently using 台湾闽南语 as the Chinese name of this language variety and 普通话 for Mandarin Chinese. Preserve official source names. Translate idioms naturally only when their meaning is supported; disclose uncertainty rather than inventing figurative meanings. Distinguish independently generated examples from verified dictionary evidence. Do not invent citations, frequency ranks, pronunciation or tone rules; disclose uncertainty.'+'\n'+CONTENT_POLICY
 export async function runAI(input,fetcher=fetch){
  const c=validateAI(input),{model,key,prompt}=input
  const history=validateHistory(input.history),turns=[...history,{role:'user',content:prompt}]

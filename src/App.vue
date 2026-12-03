@@ -5,6 +5,8 @@ import {validateDataset,unifiedSearch,freeStudyPrompt} from './dictionary.mjs'
 import StudyCard from './StudyCard.vue'
 import MarkdownAnswer from './MarkdownAnswer.vue'
 import {boundedHistory} from './conversation.mjs'
+import {MAX_TURNS} from './conversation-store.mjs'
+import {makeDraft,storeDraft,removeDraft,loadDrafts,canAppend,uploadDraft} from './chat-sync.mjs'
 import {cleanRecord,sameRecord} from './record.mjs'
 import {parseAIExamples,exampleAlreadySaved,exampleReplyView,formatExampleReply} from './ai-examples.mjs'
 import ExampleCards from './ExampleCards.vue'
@@ -17,9 +19,9 @@ const pages=[{id:'explore',label:'探索',hint:'查词与语境'},{id:'learn',la
 const page=ref('explore'), detailSection=ref('examples'), reviewRevealed=ref(false)
 async function navigate(id:string,anchor?:string){page.value=id;await nextTick();if(anchor)document.getElementById(anchor)?.scrollIntoView({block:'start',behavior:'smooth'})}
 function exploreSelected(section='examples'){detailSection.value=section;void navigate('explore','word-detail')}
-function openAI(mode='free'){if(!aiBusy.value){if(aiMode.value!==mode){turns.value=[];pastedExamples.value='';aiError.value='';question.value='';freeLookup.value=''}aiMode.value=mode}void navigate('ai','ai-workspace')}
-function askSearch(){if(aiBusy.value)return;openAI('free');freeLookup.value=query.value.trim();question.value='「'+freeLookup.value+'」用台湾闽南语怎么表达？请解释自然用法。'}
-function changeMode(mode:string){if(aiBusy.value||aiMode.value===mode)return;aiMode.value=mode;resetConversation();question.value='';freeLookup.value=''}
+function openAI(mode=aiMode.value){if(aiBusy.value)return false;if(aiMode.value!==mode){if(!resetConversation())return false;aiMode.value=mode}void navigate('ai','ai-workspace');return true}
+function askSearch(){if(aiBusy.value||!openAI('free'))return;freeLookup.value=query.value.trim();question.value='「'+freeLookup.value+'」用台湾闽南语怎么表达？请解释自然用法。'}
+function changeMode(mode:string){if(aiBusy.value||aiMode.value===mode||!resetConversation())return;aiMode.value=mode}
 function openLibrary(tab='words'){libraryTab.value=tab;void navigate('library','my-learning')}
 
 const account=ref<{id:string,login:string}|null>(null), loginEnabled=ref(false), aiEnabled=ref(false)
@@ -30,9 +32,37 @@ const pastedExamples=ref(''), pastedCandidates=computed(()=>parseAIExamples(past
 const turns=ref<any[]>([]), vaultEnabled=ref(false), savedProviders=ref<string[]>([])
 const replyViews=computed(()=>turns.value.map((turn,i)=>exampleReplyView(turn,turns.value[i-1])))
 const providerReady=computed(()=>savedProviders.value.includes(provider.value))
-const canSend=computed(()=>!!account.value&&aiEnabled.value&&!!model.value&&(!!apiKey.value||providerReady.value)&&!aiBusy.value&&(aiMode.value==='word'||!!question.value.trim()))
+const chatList=ref<any[]>([]), chatDrafts=ref<any[]>([]), chatId=ref(''), chatRevision=ref(0), chatTitle=ref(''), pendingChat=ref<any>(null), pendingDurable=ref(true), chatStatus=ref(''), chatListError=ref(''), historyOpen=ref(true)
+const canSend=computed(()=>pendingDurable.value&&!pendingChat.value&&turns.value.length<MAX_TURNS&&!!account.value&&aiEnabled.value&&!!model.value&&(!!apiKey.value||providerReady.value)&&!aiBusy.value&&(aiMode.value==='word'||!!question.value.trim()))
 const aiErrorText=computed(()=>({provider_auth_failed:'API Key 无效或无权访问所选模型，请检查服务设置。',provider_rate_limited:'供应商限额已达，请稍后重试或手动更换模型。',provider_billing_required:'供应商余额或计费状态异常。',provider_request_failed:'供应商拒绝请求，请检查模型可用性。',upstream_unreachable:'无法连接模型服务，请重试。',upstream_timeout:'模型服务响应超时，请稍后重试。',provider_redirect_blocked:'供应商返回了重定向，本站为保护密钥已阻止请求转发。',provider_model_unavailable:'当前模型不存在或此 API 项目无权访问，请选择其他可用模型。',provider_region_unavailable:'供应商不支持当前服务出口地区，请手动切换供应商。',provider_temporarily_unavailable:'模型服务暂时不可用，请稍后重试。',key_decryption_failed:'已存密钥无法解密，请重新配置。',key_not_saved:'请先配置 API Key。',app_rate_limited:'已达到本站每小时 20 次请求上限。',empty_provider_response:'模型没有返回有效文本，请重试。',invalid_key:'API Key 格式不正确。'} as Record<string,string>)[aiError.value]|| (aiError.value?'AI 请求失败（'+aiError.value+'）':''))
-function resetConversation(){turns.value=[];answer.value='';pastedExamples.value='';aiError.value=''}
+function mayLeaveChat(){if(aiBusy.value)return false;if(!pendingDurable.value){notice.value='当前回答尚未保存到本机或云端，请先重试保存或导出。';return false}return !question.value.trim()||window.confirm('当前未发送的问题尚未保存，确定切换会话？')}
+function clearChat(){chatId.value='';chatRevision.value=0;chatTitle.value='';pendingChat.value=null;pendingDurable.value=true;chatStatus.value='';turns.value=[];answer.value='';pastedExamples.value='';aiError.value='';question.value='';freeLookup.value=''}
+function resetConversation(){if(!mayLeaveChat())return false;clearChat();return true}
+function changeProvider(event:Event){const el=event.target as HTMLSelectElement;const p=el.value;if(p===provider.value)return;if(!resetConversation()){el.value=provider.value;return}provider.value=p}
+function readChatDrafts(){if(!account.value)return;try{const d=loadDrafts(localStorage,account.value.id);chatDrafts.value=d.drafts;if(d.invalid)chatListError.value='部分本地草稿无法读取，原始记录未删除。'}catch{chatListError.value='无法读取本地草稿。'}}
+async function refreshChatList(){if(!account.value)return;chatListError.value='';readChatDrafts();try{const d=await api('conversations');chatList.value=d.conversations}catch{chatListError.value='云端历史暂不可用，已载入记录及本地草稿保留。'}}
+async function reloadChatList(){if(aiBusy.value)return;aiBusy.value=true;try{await refreshChatList()}finally{aiBusy.value=false}}
+function savePendingLocally(d:any){try{storeDraft(localStorage,account.value!.id,d);pendingDurable.value=true;readChatDrafts()}catch{pendingDurable.value=false;chatStatus.value='本地存储失败；请保持页面打开，重试云端保存或导出。'}}
+async function flushPending(){
+ const d=pendingChat.value;if(!d||!account.value)return
+ if(!pendingDurable.value)savePendingLocally(d)
+ try{const row=await uploadDraft(api,d);chatId.value=row.id;chatRevision.value=row.revision;chatTitle.value=row.title;chatList.value=[row,...chatList.value.filter(x=>x.id!==row.id)].sort((a,b)=>b.updatedAt-a.updatedAt);pendingChat.value=null;pendingDurable.value=true;chatStatus.value='已同步云端';try{removeDraft(localStorage,account.value.id,d.draftId);readChatDrafts()}catch{chatListError.value='云端已保存，但本地草稿清理失败，可手动重试或丢弃副本。'}}
+ catch(e){const code=e instanceof Error?e.message:'';chatStatus.value=code==='revision_conflict'?'云端版本已变更，本地草稿未覆盖远端；请另存新会话。':code==='conversation_limit'?'云端已达 50 个会话上限，请删除不需要的会话后重试。':'云端保存失败，请重试。';if(!pendingDurable.value)chatStatus.value+=' 本地存储也失败，请勿关闭页面，可先导出。'}
+}
+async function queueSave(){const id=chatId.value||crypto.randomUUID();const d=makeDraft(id,{title:chatTitle.value,provider:provider.value,mode:aiMode.value,wordId:aiMode.value==='word'?selected.value.id:null,turns:turns.value,revision:chatRevision.value});chatId.value=id;pendingChat.value=d;pendingDurable.value=false;savePendingLocally(d);await flushPending()}
+async function retryChat(){if(aiBusy.value||(!pendingChat.value&&pendingDurable.value))return;aiBusy.value=true;try{if(pendingChat.value)await flushPending();else await queueSave()}catch{chatStatus.value='保存失败，请导出当前对话。'}finally{aiBusy.value=false}}
+async function forkChat(){if(aiBusy.value||!pendingChat.value||!account.value)return;const old=pendingChat.value;const title=(old.body.title.slice(0,88)+'（本地副本）');const d=makeDraft(crypto.randomUUID(),{...old.body,title,revision:0});try{storeDraft(localStorage,account.value.id,d)}catch{chatStatus.value='无法保存新副本；原草稿保留，请导出或重试。';return}pendingChat.value=d;pendingDurable.value=true;chatId.value=d.id;chatRevision.value=0;chatTitle.value=title;try{removeDraft(localStorage,account.value.id,old.draftId)}catch{}readChatDrafts();await retryChat()}
+async function restoreChat(c:any,draft:any=null){
+ let w:any=null;if(c.mode==='word'){if(!wordIndex.value.has(c.wordId))await loadDictionary();w=wordIndex.value.get(c.wordId);if(!w){chatStatus.value='关联词条暂未载入，无法安全恢复该会话；请重试词典加载。';return}}
+ clearChat();provider.value=c.provider;const last=c.turns.at(-1)?.model;if(modelOptions[c.provider]?.includes(last))model.value=last;if(w)selected.value=w;aiMode.value=c.mode;turns.value=c.turns;chatId.value=c.id;chatRevision.value=c.revision;chatTitle.value=c.title;pendingChat.value=draft;pendingDurable.value=true;chatStatus.value=draft?'本地草稿 · 未同步':'已加载云端历史';void scrollChat()
+}
+async function openCloudChat(id:string){if(!mayLeaveChat())return;aiBusy.value=true;try{const d=await api('conversations/'+id);await restoreChat(d.conversation)}catch{chatStatus.value='会话加载失败，当前内容保留。'}finally{aiBusy.value=false}}
+async function openDraftChat(d:any){if(!mayLeaveChat())return;aiBusy.value=true;try{await restoreChat({...d.body,id:d.id},d)}finally{aiBusy.value=false}}
+async function renameChat(){if(aiBusy.value||!chatId.value||pendingChat.value)return;const t=window.prompt('会话名称（最多 100 字）',chatTitle.value)?.trim();if(!t||t===chatTitle.value||t.length>100)return;chatTitle.value=t;aiBusy.value=true;try{await queueSave()}catch{chatStatus.value='会话改名未保存，请重试。'}finally{aiBusy.value=false}}
+async function deleteChat(c:any){if(aiBusy.value||!account.value)return;if(pendingChat.value?.id===c.id||chatDrafts.value.some(d=>d.id===c.id)){chatStatus.value='该会话有未同步草稿，请先同步或另存副本。';return}if(chatId.value===c.id&&!mayLeaveChat())return;if(!window.confirm('删除云端会话「'+c.title+'」？此操作不可撤销。'))return;aiBusy.value=true;try{await api('conversations/'+c.id,'DELETE',{revision:c.revision});chatList.value=chatList.value.filter(x=>x.id!==c.id);if(chatId.value===c.id)clearChat()}catch{chatStatus.value='删除失败或云端版本已变化，已刷新列表；请核对后重试。';await refreshChatList()}finally{aiBusy.value=false}}
+function discardDraft(d:any){if(aiBusy.value||!account.value||!window.confirm('丢弃这份本地草稿？云端会话不会被删除。'))return;if(pendingChat.value?.draftId===d.draftId&&question.value.trim()&&!window.confirm('当前未发送问题也将清空，确定？'))return;try{removeDraft(localStorage,account.value.id,d.draftId);if(pendingChat.value?.draftId===d.draftId)clearChat();readChatDrafts()}catch{chatStatus.value='本地草稿删除失败。'}}
+function exportChat(){const d=pendingChat.value?.body||{title:chatTitle.value,provider:provider.value,mode:aiMode.value,wordId:aiMode.value==='word'?selected.value.id:null,turns:turns.value,revision:chatRevision.value};const url=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='hokkien-conversation.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+
 function saveAIToNote(content:string){if(studySyncBusy.value||aiMode.value!=='word')return;const existing=selectedRecord.value?.note||'';const next=[existing,'【AI 解析 · 待核查】\n'+content].filter(Boolean).join('\n\n');if(next.length>2000){notice.value='笔记超过 2000 字，请先在词条笔记中整理内容。原笔记未修改。';return}saveStudy({note:next})}
 const readingExpanded=ref(false)
 async function scrollChat(){await nextTick();if(page.value!=='ai')return;const el=document.getElementById('chat-thread');if(!el)return;const replies=el.querySelectorAll('.chat-turn.assistant');const last=replies[replies.length-1];if(last&&!readingExpanded.value)el.scrollTop+=last.getBoundingClientRect().top-el.getBoundingClientRect().top-8}
@@ -41,7 +71,7 @@ async function copyReply(text:string){try{await navigator.clipboard.writeText(te
 async function loadKeys(){const d=await api('keys');vaultEnabled.value=d.enabled;savedProviders.value=d.providers}
 async function storeKey(){if(!vaultEnabled.value||!apiKey.value||aiBusy.value)return;aiBusy.value=true;try{await api('keys','PUT',{provider:provider.value,key:apiKey.value});await loadKeys();notice.value='密钥已加密保存。';apiKey.value=''}catch{notice.value='密钥保存失败。'}finally{aiBusy.value=false}}
 async function removeKey(){if(aiBusy.value)return;aiBusy.value=true;try{await api('keys','DELETE',{provider:provider.value});await loadKeys();notice.value='已移除云端密钥。'}catch{notice.value='移除失败。'}finally{aiBusy.value=false}}
-watch(provider,p=>{model.value=modelOptions[p]?.[0]||'';apiKey.value='';resetConversation()},{flush:'sync'})
+watch(provider,p=>{model.value=modelOptions[p]?.[0]||'';apiKey.value=''},{flush:'sync'})
 async function api(path:string,method='GET',body?:unknown){
  const r=await fetch('/api/'+path,{method,credentials:'same-origin',cache:'no-store',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)})
  const data=await r.json();if(!r.ok)throw new Error(data.error||'request_failed');return data
@@ -52,17 +82,26 @@ async function refreshCloud(){
  cloudRows.value=Object.fromEntries(d.bookmarks.map((r:any)=>[r.word_id,{present:r.present,revision:r.revision}]))
  cloudReady.value=true
 }
-onMounted(async()=>{try{const status=await api('status');loginEnabled.value=status.login;aiEnabled.value=status.ai;if(status.login){const me=await api('me');account.value=me.user;if(account.value){await refreshCloud();await syncStudy();await loadKeys()}}}catch{notice.value='云端暂不可用；游客记录保留。'}})
-async function logout(){try{await api('logout','POST');location.reload()}catch{notice.value='退出失败，请重试。'}}
+onMounted(async()=>{try{const status=await api('status');loginEnabled.value=status.login;aiEnabled.value=status.ai;if(status.login){const me=await api('me');account.value=me.user;if(account.value){await Promise.allSettled([refreshCloud(),syncStudy(),loadKeys(),refreshChatList()])}}}catch{notice.value='云端暂不可用；游客记录保留。'}})
+async function logout(){if(!mayLeaveChat())return;try{await api('logout','POST');location.reload()}catch{notice.value='退出失败，请重试。'}}
 async function setCloud(id:string,present:boolean){
  const d=await api('bookmarks','PUT',{wordId:id,present,revision:cloudRows.value[id]?.revision||0})
  cloudRows.value={...cloudRows.value,[id]:d.bookmark}
 }
 async function mergeGuest(){if(!account.value||!cloudReady.value||busy.value)return;busy.value=true;try{await refreshCloud();for(const id of saved.value){if(!cloudRows.value[id]?.present)await setCloud(id,true)}notice.value='已将当前浏览器的收藏合并到云端。'}catch{notice.value='合并未全部完成，请刷新云端收藏后重试。';try{await refreshCloud()}catch{}}finally{busy.value=false}}
-async function submitAI(){if(!account.value||!aiEnabled.value||(!apiKey.value&&!providerReady.value)||aiBusy.value||!model.value||(aiMode.value==='free'&&!question.value.trim()))return;aiBusy.value=true;answer.value='';aiError.value='';pastedExamples.value='';const userText=question.value.trim()||(aiMode.value==='word'?task.value:'');const request={provider:provider.value,model:model.value,key:apiKey.value,useSavedKey:!apiKey.value,prompt:prompt.value,history:boundedHistory(turns.value)};try{const d=await api('ai','POST',request);answer.value=d.provider+' / '+d.model+'\n\n'+d.text;turns.value=[...turns.value,{role:'user',content:request.prompt,display:userText},{role:'assistant',content:d.text,model:d.model}].slice(-20);question.value='';freeLookup.value='';void scrollChat()}catch(e){aiError.value=e instanceof Error?e.message:'request_failed'}finally{apiKey.value='';aiBusy.value=false}}
+async function submitAI(){
+ if(!canSend.value)return
+ const userText=question.value.trim()||(aiMode.value==='word'?task.value:'')
+ const request={provider:provider.value,model:model.value,key:apiKey.value,useSavedKey:!apiKey.value,prompt:prompt.value,history:boundedHistory(turns.value)}
+ if(!canAppend(turns.value,request.prompt,userText)){chatStatus.value='当前会话容量或问题长度已达限制，请新建会话或缩短问题。';return}
+ aiBusy.value=true;answer.value='';aiError.value='';pastedExamples.value=''
+ try{const d=await api('ai','POST',request);answer.value=d.text;turns.value=[...turns.value,{role:'user',content:request.prompt,display:userText},{role:'assistant',content:d.text,model:d.model}];if(!chatTitle.value)chatTitle.value=(aiMode.value==='word'?(selected.value.traditional||selected.value.roman)+' · ':'')+userText;chatTitle.value=chatTitle.value.slice(0,100).trim()||'学习对话';question.value='';freeLookup.value='';void scrollChat();try{await queueSave()}catch{chatStatus.value='回答已收到，但保存失败，请导出当前对话；不要直接关闭页面。';pendingDurable.value=false}}
+ catch(e){aiError.value=e instanceof Error?e.message:'request_failed'}finally{apiKey.value='';aiBusy.value=false}
+}
 
 const extended=ref<any[]>([]), dictionaryState=ref('idle'), aiMode=ref('free'), freeLookup=ref('')
-async function loadDictionary(){if(dictionaryState.value==='ready'||dictionaryState.value==='loading')return;dictionaryState.value='loading';try{const r=await fetch(import.meta.env.BASE_URL+'data/itaigi.json');if(!r.ok)throw Error('unavailable');extended.value=validateDataset(await r.json()).entries;dictionaryState.value='ready'}catch{dictionaryState.value='error'}}
+let dictionaryLoad:Promise<void>|null=null
+async function loadDictionary(){if(dictionaryState.value==='ready')return;if(dictionaryLoad)return dictionaryLoad;dictionaryState.value='loading';dictionaryLoad=(async()=>{try{const r=await fetch(import.meta.env.BASE_URL+'data/itaigi.json');if(!r.ok)throw Error('unavailable');extended.value=validateDataset(await r.json()).entries;dictionaryState.value='ready'}catch{dictionaryState.value='error'}finally{dictionaryLoad=null}})();return dictionaryLoad}
 onMounted(()=>{void loadDictionary()})
 const studyScope=computed(()=>account.value?'hokkien-study:v1:'+account.value.id:'hokkien-study:v1:guest')
 const study=ref<Record<string,any>>({})
@@ -87,7 +126,7 @@ async function openLibraryWord(id:string,section='examples'){if(aiBusy.value)ret
 function deleteLibraryExample(id:string,exampleId:string){if(studySyncBusy.value||!study.value[id])return;saveRecord(id,{savedExamples:(study.value[id].savedExamples||[]).filter((e:any)=>e.id!==exampleId)})}
 
 const reviewedCount=computed(()=>Object.values(study.value).filter(r=>r.reviews>0).length)
-function choose(w:any){if(aiBusy.value)return;selected.value=w;reviewRevealed.value=false;notice.value='';answer.value='';aiError.value='';turns.value=[];question.value='';pastedExamples.value=''}
+function choose(w:any){if(aiBusy.value)return;if(aiMode.value==='word'&&selected.value.id!==w.id&&!resetConversation())return;selected.value=w;reviewRevealed.value=false;notice.value=''}
 function saveStudy(patch:any){saveRecord(selected.value.id,patch)}
 function saveRecord(id:string,patch:any){if(studySyncBusy.value)return;if(!validStudyId(id))return;try{const changed={...study.value,[id]:cleanRecord({...study.value[id],...patch})};localStorage.setItem(studyScope.value,JSON.stringify(changed));study.value=changed;notice.value=account.value?'已保存在当前浏览器；点击同步学习记录上传云端。':'已保存在当前浏览器。'}catch{notice.value='学习记录保存失败。'}}
 const studySyncBusy=ref(false), syncConflicts=ref<any[]>([])
@@ -128,7 +167,7 @@ function collectGenerated(e:any){
 function rate(r:string){saveStudy(scheduleReview(selectedRecord.value,r));reviewTime.value=Date.now()}
 function selectDue(){reviewTime.value=Date.now();if(due.value.length){choose(due.value[0]);void navigate('learn','review-card')}else notice.value='当前已载入词汇没有到期复习。'}
 function selectNext(){if(next.value){choose(next.value);void navigate('learn','review-card')}}
-function exampleTask(){task.value='生成例句与逐句解析';openAI('word')}
+function exampleTask(){if(openAI('word'))task.value='生成例句与逐句解析'}
 function exportStudy(){const blob=new Blob([JSON.stringify({version:1,study:study.value},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='hokkien-study.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 const storageKey='hokkien-explorer:bookmarks:v1'
 function readSaved():string[]{try {const v=JSON.parse(localStorage.getItem(storageKey)||'[]');return Array.isArray(v)?v.filter(x=>validStudyId(x)):[]}catch{return []}}
@@ -143,9 +182,10 @@ async function toggle(){const id=selected.value.id;if(!account.value){saved.valu
 function random(){const pool=results.value.filter(w=>w.id!==selected.value.id);if(pool.length)choose(pool[Math.floor(Math.random()*pool.length)])}
 async function copy(){try{await navigator.clipboard.writeText(prompt.value);notice.value='已复制学习提示。'}catch{notice.value='复制失败，请手动选择下方提示。'}}
 function exportSaved(){const blob=new Blob([JSON.stringify({version:1,bookmarks:activeSaved.value},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='hokkien-bookmarks.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+onMounted(()=>{window.addEventListener('beforeunload',e=>{if(aiBusy.value||!pendingDurable.value||question.value.trim()){e.preventDefault();e.returnValue=''}})})
 </script>
 <template>
-<header><div><small>HOKKIEN EXPLORER · v0.7.4 开发预览</small><h1>闽南语探索</h1><p>从一个词开始，理解一种语言。</p></div><div class="account"><template v-if="account"><strong>{{account.login}}</strong><br><small>{{cloudReady?'云端收藏':'云端收藏未加载'}}</small><br><button @click="logout">退出</button></template><template v-else>游客模式<br><a v-if="loginEnabled" href="/api/auth/start">GitHub 登录</a><small v-else>云端登录未配置</small></template></div></header>
+<header><div><small>HOKKIEN EXPLORER · v0.8.0 开发预览</small><h1>闽南语探索</h1><p>从一个词开始，理解一种语言。</p></div><div class="account"><template v-if="account"><strong>{{account.login}}</strong><br><small>{{cloudReady?'云端收藏':'云端收藏未加载'}}</small><br><button @click="logout" :disabled="aiBusy">退出</button></template><template v-else>游客模式<br><a v-if="loginEnabled" href="/api/auth/start">GitHub 登录</a><small v-else>云端登录未配置</small></template></div></header>
 <main>
 <nav class="workspace-nav" aria-label="学习工作台"><button v-for="p in pages" :key="p.id" :class="{active:page===p.id}" :aria-current="page===p.id?'page':undefined" @click="navigate(p.id)"><strong>{{p.label}}</strong><small>{{p.hint}}</small></button></nav>
 <div class="workspace-intro"><p>台湾闽南语 · 词典与学习工作台</p><div class="quick-actions"><button @click="selectNext" :disabled="!next||aiBusy">继续学习</button><button @click="navigate('explore');random()" :disabled="aiBusy||results.length<2">随机探索</button><button @click="openLibrary()">我的收藏</button><button @click="openAI()">AI 帮我学</button></div></div>
@@ -171,12 +211,23 @@ function exportSaved(){const blob=new Blob([JSON.stringify({version:1,bookmarks:
 <StudyCard :notice="notice" v-model:section="detailSection" :word="selected" :record="selectedRecord" :local-scope="studyScope" :disabled="studySyncBusy" @rate="rate" @note="saveStudy" @example-task="exampleTask" /></div></div>
 <section v-show="page==='ai'" class="panel workspace ai-workspace" id="ai-workspace">
 <div class="ai-header"><div><div class="eyebrow">AI LEARNING</div><h2>AI 学习助手</h2><small>{{currentProvider?.label}} · {{model||'请选择模型'}} · {{providerReady?'已保存密钥':apiKey?'本次使用临时密钥':'未配置密钥'}}</small></div><button @click="settingsOpen=!settingsOpen" :aria-expanded="settingsOpen" aria-controls="ai-settings" :disabled="aiBusy">模型设置 {{settingsOpen?'−':'+'}}</button></div>
-<div v-show="settingsOpen" id="ai-settings" class="ai-settings"><label for="provider">AI 服务</label><select id="provider" v-model="provider" :disabled="aiBusy"><option v-for="p in providers.filter(p=>p.id!=='chatgpt-plan')" :key="p.id" :value="p.id">{{p.label}} · {{p.billing}}</option></select><label for="model">模型</label><select id="model" v-model="model" :disabled="aiBusy"><option v-for="m in modelOptions[provider]" :key="m">{{m}}</option></select><button @click="rememberProvider" :disabled="aiBusy">记住当前设备的默认模型</button>
+<div v-if="account" class="conversation-history">
+ <div class="controls"><strong>历史会话</strong><div class="chat-actions"><button @click="resetConversation" :disabled="aiBusy">＋ 新对话</button><button @click="historyOpen=!historyOpen" :aria-expanded="historyOpen">{{historyOpen?'收起':'展开'}}</button><button @click="reloadChatList" :disabled="aiBusy">刷新</button></div></div>
+ <div v-show="historyOpen" class="history-items">
+  <p v-if="chatListError" class="ai-error" role="status">{{chatListError}}</p>
+  <p v-if="!chatList.length&&!chatDrafts.length" class="muted">暂无历史会话。</p>
+  <article v-for="d in chatDrafts" :key="d.draftId" class="history-row"><button class="history-title" @click="openDraftChat(d)" :disabled="aiBusy" :aria-pressed="pendingChat?.draftId===d.draftId"><strong>{{d.body.title}}</strong><small>本地草稿 · {{d.body.provider}}</small></button><button class="text-button" @click="discardDraft(d)" :disabled="aiBusy">丢弃草稿</button></article>
+  <article v-for="c in chatList" :key="c.id" class="history-row"><button class="history-title" @click="openCloudChat(c.id)" :disabled="aiBusy" :aria-pressed="chatId===c.id&&!pendingChat"><strong>{{c.title}}</strong><small>{{c.provider}} · {{c.mode==='word'?'词条学习':'自由提问'}} · {{new Date(c.updatedAt).toLocaleString()}}</small></button><button class="text-button" @click="deleteChat(c)" :disabled="aiBusy">删除</button></article>
+ </div>
+ <small>登录后历史保存在云端；同步失败的已完成问答暂存当前浏览器（按账号区分）。不要在对话中输入密钥或敏感个人信息。共享设备请清理本站数据。未发送问题不保存。</small>
+</div>
+<div v-show="settingsOpen" id="ai-settings" class="ai-settings"><label for="provider">AI 服务</label><select id="provider" :value="provider" @change="changeProvider" :disabled="aiBusy"><option v-for="p in providers.filter(p=>p.id!=='chatgpt-plan')" :key="p.id" :value="p.id">{{p.label}} · {{p.billing}}</option></select><label for="model">模型</label><select id="model" v-model="model" :disabled="aiBusy"><option v-for="m in modelOptions[provider]" :key="m">{{m}}</option></select><button @click="rememberProvider" :disabled="aiBusy">记住当前设备的默认模型</button>
 <template v-if="account&&aiEnabled"><label for="key">API Key</label><input id="key" type="password" v-model="apiKey" autocomplete="off" spellcheck="false" :disabled="aiBusy" placeholder="输入供应商 API Key"><small v-if="providerReady">已加密保存；不填写也可发送。</small><small v-else>未保存密钥。可临时使用一次，或启用加密保存。</small><div class="controls actions" v-if="vaultEnabled"><button @click="storeKey" :disabled="aiBusy||!apiKey">加密保存密钥</button><button v-if="providerReady" @click="removeKey" :disabled="aiBusy">移除密钥</button></div><p class="muted" v-else>云端密钥保险库尚未启用；本次密钥仅保留在页面内，发送结束后清空。</p></template><p v-else class="muted">登录且 AI 服务启用后可使用 API Key。</p><small>实际模型和额度以供应商为准，不会自动切换或调用模型。</small></div>
 <div class="library-tabs" role="group" aria-label="AI 学习模式"><button :class="{active:aiMode==='free'}" :aria-pressed="aiMode==='free'" @click="changeMode('free')" :disabled="aiBusy">自由提问</button><button :class="{active:aiMode==='word'}" :aria-pressed="aiMode==='word'" @click="changeMode('word')" :disabled="aiBusy">词条学习</button></div>
 <div v-if="aiMode==='word'" class="context-card"><div><small>当前学习词汇</small><h3>{{selected.traditional||selected.roman}} <span class="roman">{{selected.roman}}</span></h3><p>{{selected.meaning}}</p></div><button @click="navigate('explore')" :disabled="aiBusy">更换词汇</button></div>
 <div v-if="!account||!aiEnabled||(!providerReady&&!apiKey)" class="ai-setup"><p>{{!account?'登录后可使用站内 AI 对话。':!aiEnabled?'站内 AI 暂未启用。':'首次使用请配置所选供应商的 API Key。'}}</p><a v-if="!account&&loginEnabled" href="/api/auth/start">GitHub 登录 ↗</a><button v-else-if="account&&aiEnabled" @click="settingsOpen=true">配置 API Key</button></div>
-<div class="chat-toolbar"><small>当前对话 · AI 内容待核查</small><div v-if="turns.length" class="chat-actions"><button class="text-button" @click="readingExpanded=!readingExpanded">{{readingExpanded?'恢复紧凑':'展开阅读'}}</button><button v-if="!readingExpanded" class="text-button" @click="scrollChat">最新回答</button><button class="text-button" @click="resetConversation" :disabled="aiBusy">新对话</button></div></div>
+<div class="chat-toolbar"><small>{{chatTitle||'新对话'}} · {{turns.length/2}}/40 轮 · AI 内容待核查</small><div v-if="turns.length" class="chat-actions"><button class="text-button" @click="readingExpanded=!readingExpanded">{{readingExpanded?'恢复紧凑':'展开阅读'}}</button><button v-if="!readingExpanded" class="text-button" @click="scrollChat">最新回答</button><button v-if="chatId&&!pendingChat" class="text-button" @click="renameChat" :disabled="aiBusy">重命名</button><button class="text-button" @click="exportChat" :disabled="aiBusy">导出</button></div></div>
+<div v-if="chatStatus||pendingChat" class="chat-save-status" role="status"><small>{{chatStatus||'正在保存对话…'}}</small><div v-if="pendingChat||!pendingDurable" class="chat-actions"><button @click="retryChat" :disabled="aiBusy">重试同步</button><button v-if="pendingChat" @click="forkChat" :disabled="aiBusy">另存为新会话</button></div></div>
 <div class="chat-thread" :class="{expanded:readingExpanded}" id="chat-thread" aria-label="当前对话" tabindex="0">
 <div v-if="!turns.length" class="chat-empty"><h3>{{aiMode==='free'?'今天想学什么？':'深入理解这个词汇'}}</h3><p class="muted">可用中文直接提问，AI 将结合可找到的词典资料辅助解释。</p><div v-if="aiMode==='free'" class="quick-actions"><button v-for="q in ['日常见面如何打招呼？','如何用台湾闽南语介绍自己？','台罗的声调怎么读？']" :key="q" @click="question=q;freeLookup=''" :disabled="aiBusy">{{q}}</button></div></div>
 <div v-for="(turn,i) in turns" :key="i" class="chat-turn" :class="turn.role"><small>{{turn.role==='user'?'你':turn.model+' · AI 生成，待核查'}}</small><p v-if="turn.role==='user'" class="preserve">{{turn.display||turn.content}}</p><template v-else>
@@ -191,7 +242,7 @@ function exportSaved(){const blob=new Blob([JSON.stringify({version:1,bookmarks:
 </template>
 <div class="reply-actions"><button class="text-button" @click="copyReply(replyViews[i].kind==='examples'?formatExampleReply(replyViews[i].examples):turn.content)">复制回答</button><button v-if="aiMode==='word'" class="text-button" @click="saveAIToNote(replyViews[i].kind==='examples'?formatExampleReply(replyViews[i].examples):turn.content)" :disabled="studySyncBusy||aiBusy">加入词条笔记</button></div>
 </template></div>
-<p v-if="aiBusy" class="muted" role="status">处理中…</p></div>
+<p v-if="aiBusy" class="muted" role="status">处理中…</p><p v-if="turns.length>=MAX_TURNS" class="muted">已达本会话上限，请新建会话继续。</p></div>
 <div class="chat-composer"><template v-if="aiMode==='word'"><label for="task">学习任务</label><select id="task" v-model="task" :disabled="aiBusy"><option v-for="t in tasks" :key="t">{{t}}</option></select></template><label for="question">{{aiMode==='free'?'输入问题':'补充问题（可选）'}}</label><textarea id="question" v-model="question" @input="freeLookup=''" @keydown.ctrl.enter.prevent="submitAI" @keydown.meta.enter.prevent="submitAI" maxlength="2000" rows="3" placeholder="输入问题，继续学习…" :disabled="aiBusy"></textarea><div class="controls"><small>发送问题、相关词典资料及近期对话，可能产生 API 费用。</small><button class="primary" @click="submitAI" :disabled="!canSend">{{aiBusy?'请求中…':'发送 ↑'}}</button></div><p v-if="aiErrorText" role="alert" class="ai-error">{{aiErrorText}}</p></div>
-<details class="disclosure external-tools"><summary>备用工具 · 外部 ChatGPT</summary><p class="muted">仅在需要时手动使用，不属于站内模型对话。ChatGPT 订阅直接授权尚未实现。</p><label for="prompt">完整学习提示</label><textarea id="prompt" :value="prompt" readonly rows="6"></textarea><div class="controls actions"><button @click="copy" :disabled="aiMode==='free'&&!question.trim()">复制提示</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">打开 ChatGPT ↗</a></div><template v-if="aiMode==='word'&&task==='生成例句与逐句解析'"><label for="paste-examples">导入外部 AI 返回的例句 JSON</label><textarea id="paste-examples" v-model="pastedExamples" maxlength="24000" rows="3" :disabled="aiBusy"></textarea><p v-if="pastedExamples&&!pastedCandidates.length">没有识别到有效例句，请检查 JSON 格式。</p><ExampleCards v-if="pastedCandidates.length" :examples="pastedCandidates" :saved="selectedRecord?.savedExamples||[]" :disabled="studySyncBusy||aiBusy" @collect="collectGenerated" /></template></details></section></main><footer><details class="disclosure"><summary>关于本工具与数据说明</summary><p>台湾闽南语核心示例词与独立扩展词典；暂无真实词频排序。真人录音可通过官方词典查阅。支持 PWA 安装；离线重开默认游客模式。游客资料保存在当前浏览器，登录后可同步；AI Key 可选择加密保存（服务启用时）。</p></details><small>闽南语探索 · 开源开发预览 v0.7.4</small></footer>
+<details class="disclosure external-tools"><summary>备用工具 · 外部 ChatGPT</summary><p class="muted">仅在需要时手动使用，不属于站内模型对话。ChatGPT 订阅直接授权尚未实现。</p><label for="prompt">完整学习提示</label><textarea id="prompt" :value="prompt" readonly rows="6"></textarea><div class="controls actions"><button @click="copy" :disabled="aiMode==='free'&&!question.trim()">复制提示</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">打开 ChatGPT ↗</a></div><template v-if="aiMode==='word'&&task==='生成例句与逐句解析'"><label for="paste-examples">导入外部 AI 返回的例句 JSON</label><textarea id="paste-examples" v-model="pastedExamples" maxlength="24000" rows="3" :disabled="aiBusy"></textarea><p v-if="pastedExamples&&!pastedCandidates.length">没有识别到有效例句，请检查 JSON 格式。</p><ExampleCards v-if="pastedCandidates.length" :examples="pastedCandidates" :saved="selectedRecord?.savedExamples||[]" :disabled="studySyncBusy||aiBusy" @collect="collectGenerated" /></template></details></section></main><footer><details class="disclosure"><summary>关于本工具与数据说明</summary><p>台湾闽南语核心示例词与独立扩展词典；暂无真实词频排序。真人录音可通过官方词典查阅。支持 PWA 安装；离线重开默认游客模式。游客资料保存在当前浏览器，登录后可同步；AI Key 可选择加密保存（服务启用时）。</p></details><small>闽南语探索 · 开源开发预览 v0.8.0</small></footer>
 </template>
