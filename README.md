@@ -2,7 +2,7 @@
 
 An open-source Hokkien learning platform for vocabulary exploration, pronunciation, contextual learning, and spaced repetition.
 
-## v0.5 开发预览
+## v0.6 开发预览
 
 - 18 条独立编写的台湾台语示例词，以及可生成的 iTaigi CC0 扩展词典（上游约19,000条记录）；不代表真实词频排名。
 - 扩展词典支持检索、词条来源展示和 AI 学习提示；官方真人录音通过词典搜索链接查阅，扩展词条支持收藏（云端需配置）。
@@ -17,6 +17,11 @@ An open-source Hokkien learning platform for vocabulary exploration, pronunciati
 
 - AI 多轮对话：最多携带最近三组完整问答（总长度受限）；切换供应商或词条清空对话，不自动跨供应商发送历史。
 - 例句收藏与随机翻译练习，明确标注 AI 生成与个人例句；官方原始例句、真人音频仍通过词典链接查阅。
+
+- 官方词典例句查询直达入口与真实语料库入口；音频仍在官方站点播放，不复制 ND 原始资料。
+- AI 例句结构化卡片：解析最多5条 JSON 例句，保留场景、语法，逐条收藏；外部 ChatGPT 的 JSON 回答也可手动粘贴。
+- 4个基础主题单元（18个独立示例词），不代表真实词频或正式语言等级。
+- PWA：生产构建生成安装图标、清单和版本化 service worker；仅缓存公开静态资源，词典首次载入后可缓存。离线重新打开默认为游客，不缓存账号、密钥、AI 或同步接口。尚待实际浏览器安装测试。
 
 ## 本地运行
 
