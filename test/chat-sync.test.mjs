@@ -34,3 +34,11 @@ test('all prompt paths and provider system instructions share editorial conventi
   await runAI({provider,model,key:'test-key-123',prompt:'test'},async(url,init)=>{const b=JSON.parse(init.body);assert.ok((b.messages?.[0]?.content||b.systemInstruction?.parts[0]?.text||b.instructions).includes(CONTENT_POLICY));return Response.json(payload)})
  }
 })
+
+test('DeepSeek grounding survives account-scoped pending draft and snapshot equality',()=>{
+ const grounding={status:'sources-returned',sources:[{url:'https://example.com/',title:'词典'}],citations:[{end:1,index:1}],limited:false}
+ const b={...body,provider:'deepseek',turns:[body.turns[0],{...body.turns[1],model:'deepseek-flash',grounding}]}
+ const s=storage();storeDraft(s,'github:1',makeDraft(id,b,draftId))
+ assert.deepEqual(loadDrafts(s,'github:1').drafts[0].body,b)
+ assert.equal(loadDrafts(s,'github:2').drafts.length,0)
+})

@@ -25,3 +25,7 @@
 - DeepSeek 使用安全 Markdown 渲染，基于原文 Unicode 码点引用偏移定位到内容块，保留格式及真实来源；Gemini 原文和搜索建议保持既有处理。2026-12-03 用户截图确认 v0.8.2 实际 DeepSeek 返回来源及引用。v0.8.3 真实浏览器待验收。
 
 - v0.8.3 部署验收：2026-12-03，e07f750，Cloudflare build 179d3f6e-b49a-41c1-8911-9d68520cc1ad success；Python 3/3、JS 62/62、Vite 编译及 HTTP smoke 通过；Worker 8f83f62f-9f75-4229-a562-b89e1407ce02 100% 流量。未发计费请求，真实页面交互待复验。
+
+## v0.8.4 DeepSeek 多轮历史
+- 官方 Web Tools https://api-docs.deepseek.com/zh-cn/guides/web_tools/ 说明历史搜索结果和思考不进入后续上下文，缺少 server_tool_calls 仍可使用正文；开放平台条款 https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html §4 允许合法使用输出，尊重第三方权益。
+- 同一 DeepSeek 自由会话保存普通与联网轮次，发送近期正文（最多三轮、9000 字符），不回传原始工具块、签名或来源元数据。需要重新核实时模型须重新搜索，不将过去引用视为本轮证据。保留来源标题、链接与角标偏移供历史显示。Google 联网仍临时。历史不同供应商时确认新建，成功后切换；失败不清除原会话。未发真实计费请求。
