@@ -1,0 +1,32 @@
+import {readFile,writeFile,readdir,mkdir} from 'node:fs/promises'
+import {join} from 'node:path'
+import {createHash} from 'node:crypto'
+import {deflateSync} from 'node:zlib'
+const dist='dist'
+await mkdir(join(dist,'icons'),{recursive:true})
+// Simple original book icon, generated as PNG without external dependencies.
+function crc32(buf){let c=0xffffffff;for(const b of buf){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0)}return (c^0xffffffff)>>>0}
+function chunk(type,data){const t=Buffer.from(type),n=Buffer.alloc(4),c=Buffer.alloc(4);n.writeUInt32BE(data.length);c.writeUInt32BE(crc32(Buffer.concat([t,data])));return Buffer.concat([n,t,data,c])}
+function icon(size){
+ const raw=Buffer.alloc((size*3+1)*size)
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const a=x/size,b=y/size, i=y*(size*3+1)+1+3*x
+  const page=b>.25&&b<.73&&((a>.19&&a<.47)||(a>.53&&a<.81))
+  const line=page&&((b>.39&&b<.42)||(b>.49&&b<.52)||(b>.59&&b<.62))&&((a>.24&&a<.42)||(a>.58&&a<.76))
+  const color=page&&!line?[245,244,239]:[39,94,77];raw.set(color,i)
+ }
+ const h=Buffer.alloc(13);h.writeUInt32BE(size);h.writeUInt32BE(size,4);h[8]=8;h[9]=2
+ return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',h),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))])
+}
+for(const n of [192,512])await writeFile(join(dist,'icons','icon-'+n+'.png'),icon(n))
+const assets=(await readdir(join(dist,'assets'))).filter(x=>/\.(js|css)$/.test(x)).sort().map(x=>'assets/'+x)
+const files=['index.html','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png',...assets]
+const h=createHash('sha256')
+const template=await readFile('scripts/sw-template.js','utf8')
+h.update(template)
+for(const f of files)h.update(await readFile(join(dist,f)))
+// Changing the dictionary must invalidate its lazy cache too.
+try{h.update(await readFile(join(dist,'data/itaigi.json')))}catch{}
+const revision=h.digest('hex').slice(0,16)
+await writeFile(join(dist,'sw.js'),template.replace('__REVISION__',revision).replace('__FILES__',JSON.stringify(files)))
+console.log('PWA offline shell generated:',revision,files.length,'files')
