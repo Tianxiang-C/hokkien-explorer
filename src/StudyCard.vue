@@ -2,7 +2,7 @@
 import {computed,ref,watch} from 'vue'
 import {examplesFor} from './examples.mjs'
 import {officialExamplesUrl} from './core.mjs'
-const props=defineProps<{word:any,record:any,localScope:string,disabled?:boolean}>()
+const props=defineProps<{word:any,record:any,localScope:string,disabled?:boolean,notice?:string}>()
 const emit=defineEmits(['rate','note','example-task'])
 const visible=ref(true),note=ref(''),personal=ref('')
 watch(()=>[props.word.id,props.localScope,props.record?.note,props.record?.personalExample],()=>{note.value=props.record?.note||'';personal.value=props.record?.personalExample||'';visible.value=true},{immediate:true})
@@ -28,7 +28,7 @@ function startPractice(){if(!collected.value.length)return;practice.value=collec
 <label for="personal-example">自己的例句 / 从资料记录的例句（请注明来源）</label><textarea id="personal-example" v-model="personal" maxlength="1000" rows="3" placeholder="闽南语、台罗、中文翻译、来源"></textarea>
 <label for="study-note">个人笔记（最多 2000 字）</label><textarea id="study-note" v-model="note" maxlength="2000" rows="3"></textarea>
 <button :disabled="disabled" @click="emit('note',{note,personalExample:personal})">保存笔记和自己的例句</button>
-<p class="muted">按账号保存，登录后可手动同步。</p>
+<p class="muted">按词条保存，可在「我的学习 → 个人笔记」统一查看。登录后可同步。</p><p role="status" v-if="notice">{{notice}}</p>
 <h3>例句收藏（{{collected.length}} / 30）</h3>
 <article v-for="e in collected" :key="e.id" class="example"><small>{{e.source==='ai-generated'?'AI 生成 · 待核查':e.source==='personal'?'个人例句 · 待核查':'自编学习例句 · 待审校'}}</small><p>{{e.han}}</p><p>{{e.roman}}</p><p>{{e.meaning}}</p><p v-if="e.topic">场景：{{e.topic}}</p><p v-if="e.grammar">语法：{{e.grammar}}</p><button @click="remove(e.id)" :disabled="disabled">移除</button></article>
 <label for="example-source">新增例句来源</label><select id="example-source" v-model="source"><option value="ai-generated">AI 生成（待核查）</option><option value="personal">个人记录（待核查）</option></select>

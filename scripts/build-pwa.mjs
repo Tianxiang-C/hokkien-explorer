@@ -20,11 +20,11 @@ function icon(size){
 }
 for(const n of [192,512])await writeFile(join(dist,'icons','icon-'+n+'.png'),icon(n))
 const assets=(await readdir(join(dist,'assets'))).filter(x=>/\.(js|css)$/.test(x)).sort().map(x=>'assets/'+x)
-const files=['index.html','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png',...assets]
+const files=['','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png',...assets]
 const h=createHash('sha256')
 const template=await readFile('scripts/sw-template.js','utf8')
 h.update(template)
-for(const f of files)h.update(await readFile(join(dist,f)))
+for(const f of files)h.update(await readFile(join(dist,f||'index.html')))
 // Changing the dictionary must invalidate its lazy cache too.
 try{h.update(await readFile(join(dist,'data/itaigi.json')))}catch{}
 const revision=h.digest('hex').slice(0,16)
