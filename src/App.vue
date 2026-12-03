@@ -41,6 +41,8 @@ async function submitAI(){if(!account.value||!aiEnabled.value||(!apiKey.value&&!
 const extended=ref<any[]>([])
 const studyScope=computed(()=>account.value?'hokkien-study:v1:'+account.value.id:'hokkien-study:v1:guest')
 const study=ref<Record<string,any>>({})
+watch(studyScope,key=>{try{const p=localStorage.getItem(key+':provider');if(p&&providers.some(x=>x.id===p))provider.value=p;else provider.value='chatgpt-plan'}catch{provider.value='chatgpt-plan'}},{immediate:true})
+function rememberProvider(){try{localStorage.setItem(studyScope.value+':provider',provider.value);notice.value='已记住当前设备的默认 AI 服务。'}catch{notice.value='保存默认服务失败。'}}
 watch(studyScope,key=>{study.value=loadStudy(localStorage,key)},{immediate:true})
 const allWords=computed(()=>[...words,...extended.value])
 const selectedRecord=computed(()=>study.value[selected.value.id])
@@ -115,8 +117,8 @@ function exportSaved(){const blob=new Blob([JSON.stringify({version:1,bookmarks:
 <StudyCard :word="selected" :record="selectedRecord" :local-scope="studyScope" :disabled="studySyncBusy" @rate="rate" @note="saveStudy" @example-task="exampleTask" />
 <section class="panel"><h2>AI 学习助手</h2><p class="muted">登录且服务器启用 AI 后，可使用自己的 API Key 请求模型。也可复制提示到 ChatGPT。</p>
 <label for="provider">AI 服务</label><select id="provider" v-model="provider" :disabled="aiBusy"><option v-for="p in providers" :key="p.id" :value="p.id">{{p.label}} · {{p.billing}}</option></select><small>{{currentProvider?.status==='experimental'?'订阅授权待验证，不代表已经连接。':'使用自己的 API Key；实际模型可用性以供应商为准。'}}</small>
-<label for="task">学习任务</label><select id="task" v-model="task"><option v-for="t in tasks" :key="t">{{t}}</option></select>
-<label for="question">补充问题（可选）</label><textarea id="question" v-model="question" maxlength="2000" rows="2"></textarea>
+<button @click="rememberProvider" :disabled="aiBusy">设为当前设备默认服务</button><label for="task">学习任务</label><select id="task" v-model="task"><option v-for="t in tasks" :key="t">{{t}}</option></select>
+<label for="question">补充问题（可选）</label><textarea id="question" v-model="question" maxlength="2000" rows="2" :disabled="aiBusy"></textarea>
 <label for="prompt">生成的学习提示</label><textarea id="prompt" :value="prompt" readonly rows="7"></textarea>
 <div class="controls"><button class="primary" @click="copy">复制提示</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">打开 ChatGPT ↗</a></div><template v-if="account&&aiEnabled&&modelOptions[provider]"><label for="model">模型</label><select id="model" v-model="model" :disabled="aiBusy"><option v-for="m in modelOptions[provider]" :key="m">{{m}}</option></select><label for="key">API Key（可选加密保存）</label><input id="key" type="password" v-model="apiKey" autocomplete="off" :disabled="aiBusy"><p v-if="providerReady">此服务已有加密保存的密钥。</p><div class="controls" v-if="vaultEnabled"><button @click="storeKey" :disabled="aiBusy||!apiKey">加密保存密钥</button><button v-if="providerReady" @click="removeKey" :disabled="aiBusy">移除已保存密钥</button></div><p class="muted">发送当前词条、问题及近期对话给所选供应商，可能产生费用。切换供应商或词条会清空当前对话；不会自动切换模型。</p><button @click="turns=[];answer=''" :disabled="aiBusy">清空对话</button><button class="primary" @click="submitAI" :disabled="aiBusy||(!apiKey&&!providerReady)">{{aiBusy?'请求中…':'同意并请求 AI'}}</button><p role="alert">{{aiError}}</p><div v-for="(turn,i) in turns" :key="i" class="example"><small>{{turn.role==='user'?'学习问题':turn.model+' · AI 生成，待核查'}}</small><details v-if="turn.role==='user'"><summary>查看完整提示</summary><pre style="white-space:pre-wrap">{{turn.content}}</pre></details><pre v-else style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit">{{turn.content}}</pre></div></template><p role="status">{{notice}}</p></section></div>
 </div></main><footer>开源开发预览 · 游客收藏保存在当前浏览器 · 登录后使用云端收藏 · API Key 可选择加密保存</footer>
