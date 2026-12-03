@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import {ref,shallowRef,computed} from 'vue'
 import {validateDataset,findEntries} from './dictionary.mjs'
-const emit=defineEmits(['select'])
+const emit=defineEmits(['select','loaded'])
 const data=shallowRef<any>(null),query=ref(''),state=ref('idle')
 const results=computed(()=>findEntries(data.value?.entries||[],query.value))
 async function load(){
  if(state.value==='loading')return
  state.value='loading'
- try{const r=await fetch(import.meta.env.BASE_URL+'data/itaigi.json');if(!r.ok)throw Error('unavailable');data.value=validateDataset(await r.json());state.value='ready'}catch{state.value='error'}
+ try{const r=await fetch(import.meta.env.BASE_URL+'data/itaigi.json');if(!r.ok)throw Error('unavailable');data.value=validateDataset(await r.json());state.value='ready';emit('loaded',data.value.entries)}catch{state.value='error'}
 }
 </script>
 <template>
