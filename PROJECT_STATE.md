@@ -27,6 +27,8 @@
 
 ## 2. 已实现与验证状态
 
+- v0.9.1 最终图标：用户确认使用生成的「闽」字气泡及声波图案。根据实际确认图提取轮廓而非重新设计，纯色矢量化，SVG、PNG、ICO、Apple touch、PWA 统一；新 min 文件名、旧路径兼容更新，离线缓存及线上检查同步。上一文档构建 4bc72a3c-6bad-4d08-aa4b-3c18a191f473 success。本轮待构建验收，不改数据库、应用 ID 或 AI。
+
 - v0.9.1 图标外观更新：前一文档构建 e5fc37fd-808f-447f-9ef7-5ce3c0cf5655 success。用户要求不用书本；选择深绿底、米白对话气泡与声波，SVG/抗锯齿 PNG/ICO 统一；HTML 和 manifest 改用新文件名，旧路径兼容并更新缓存，不改变 PWA id、数据库或 AI。新增线上图案及新路径验收；功能提交 594752f7f527354e00b3ec574aaa5f1332c31e50，Cloudflare build df2fe074-ddc0-42e1-961f-0f7f54785cfa success，Worker 20d84898-09bb-4214-a41f-6b9645f61a09 流量 100%，2026-12-04 12:29 UTC+8。Python 8/8、JS 81/81、Vite/PWA、图标及完整 HTTP smoke 通过；真实浏览器刷新仍待确认，纯文档提交构建不预先声明成功。
 
 - v0.9.1 图标补丁：上一纯文档提交 3458da1 的构建 413061df-4382-48ae-a807-dbc0698ae38f success。原 HTML 仅声明 manifest 与 Apple touch icon，缺少浏览器 rel=icon。沿用既有深绿书本标识，新增静态 SVG、构建生成 32px PNG/ICO 及 180px Apple touch icon；保留 192/512 PWA 图标，加入离线缓存和线上 favicon MIME/尺寸/签名/HTML/PWA 校验。应用版本仍 v0.9.1，v0.9.2 留给音频；功能提交 da228c875746bfd41a2a96198641d49ba94bf21d，Cloudflare build a755d416-9af8-4d9d-b70f-200c26313be5 success，2026-12-04 12:24 UTC+8，Worker b16b70c7-1833-4337-9143-1e92babacf43 流量 100%；Python 8/8、JS 81/81、Vite/PWA、SVG/PNG/ICO/Apple 图标线上检查及完整 HTTP smoke 均通过。实际浏览器标签页与收藏夹刷新仍待用户确认；仅文档提交触发的构建不预先声明成功。
