@@ -168,3 +168,6 @@ __pycache__/
 .dev.vars
 .dev.vars.*
 /wrangler.staging.generated.json
+
+/public/data/basic-vocabulary-1956.json
+/public/data/basic-vocabulary-1956.tmp

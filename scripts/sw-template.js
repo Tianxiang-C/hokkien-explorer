@@ -3,7 +3,7 @@ const CACHE=PREFIX+'__REVISION__'
 const FILES=__FILES__
 const at=p=>new URL(p,self.registration.scope).href
 const allowed=new Set(FILES.map(at))
-const dictionary=at('data/itaigi.json')
+const dictionaries=new Set([at('data/itaigi.json'),at('data/basic-vocabulary-1956.json')])
 const home=at('')
 const safe=r=>r&&r.ok&&!r.redirected&&r.type==='basic'
 self.addEventListener('install',event=>{
@@ -35,11 +35,11 @@ self.addEventListener('fetch',event=>{
   }))
   return
  }
- if(allowed.has(req.url)||req.url===dictionary){
+ if(allowed.has(req.url)||dictionaries.has(req.url)){
   event.respondWith(caches.open(CACHE).then(async c=>{
    const cached=await c.match(req);if(safe(cached))return cached
    const r=await fetch(req)
-   if(safe(r)&&(req.url!==dictionary||r.headers.get('Content-Type')?.includes('json')))await c.put(req,r.clone())
+   if(safe(r)&&(!dictionaries.has(req.url)||r.headers.get('Content-Type')?.includes('json')))await c.put(req,r.clone())
    return r
   }))
  }

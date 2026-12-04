@@ -53,5 +53,8 @@ def main():
     ids_path=args.output.with_name("itaigi-ids.json")
     ids_path.write_text(json.dumps([w["id"] for w in data["entries"]],separators=(",",":")),encoding="utf-8")
     print("Imported",data["count"],"CC0 entries; source SHA256:",data["sha256"])
+    if not args.input and args.output == Path("public/data/itaigi.json"):
+        from import_reference import import_reference
+        import_reference()
 
 if __name__=="__main__": main()

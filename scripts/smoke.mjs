@@ -17,11 +17,11 @@ for(let i=0;i<30;i++){
   const html=await home.text();assert.match(html,/闽南语探索/)
   const entry=html.match(/<script[^>]+src="([^"]+\.js)"/);assert.ok(entry,'compiled entry missing')
   lastAsset=entry[1];const bundle=await request(entry[1]);assert.equal(bundle.status,200)
-  js=await bundle.text();if(js.includes('v0.8.7'))break
+  js=await bundle.text();if(js.includes('v0.9.0'))break
  }catch{}
  if(i<29)await new Promise(r=>setTimeout(r,2000))
 }
-assert.ok(js.includes('v0.8.7'),'Expected v0.8.7 bundle not visible at canonical home; last entry: '+lastAsset)
+assert.ok(js.includes('v0.9.0'),'Expected v0.9.0 bundle not visible at canonical home; last entry: '+lastAsset)
 assert.ok(js.includes('连续短语匹配'));assert.ok(js.includes('简繁匹配，保留原字形'));assert.ok(js.includes('对照释义简繁匹配'));assert.ok(js.includes('词头精确匹配'));assert.ok(js.includes('普通话释义'));assert.ok(js.includes('联网核查'));assert.ok(js.includes('web-toggle'));assert.ok(js.includes('学习资料已同步'));assert.ok(js.includes('收藏同步冲突'));assert.ok(js.includes('DeepSeek 联网与普通对话共享近期上下文'));assert.ok(js.includes('临时联网问答'));assert.ok(!js.includes('本次独立核查'));assert.ok(js.includes('Google 返回的检索来源'));assert.ok(js.includes('DeepSeek 返回的检索来源'));assert.ok(js.includes('DeepSeek Flash（默认）'));assert.ok(js.includes('历史会话'));assert.ok(js.includes('另存为新会话'));assert.ok(js.includes('一个中国原则'));assert.ok(js.includes('查看原始结构化返回'));assert.ok(js.includes('本次未识别到有效的结构化例句'))
 const dict=await request('/data/itaigi.json');assert.equal(dict.status,200);const data=await dict.json();assert.equal(data.entries.length,data.count);assert.ok(data.count>=10000);assert.equal(data.license,'CC0-1.0')
 const {unifiedSearch}=await import('../src/dictionary.mjs')
@@ -37,6 +37,8 @@ console.log('Real dataset school lookup:',traditional.length,'traditional;',simp
 console.log('Real dataset greeting lookup:',greeting.length,'matches; if empty, UI offers free AI query')
 assert.ok(unifiedSearch(data.entries,data.entries[0].traditional||data.entries[0].roman).length>0)
 const ids=await (await request('/data/itaigi-ids.json')).json();assert.equal(ids.length,data.count);assert.equal(new Set(ids).size,data.count);assert.equal(ids[0],data.entries[0].id)
+const refResponse=await request('/data/basic-vocabulary-1956.json');assert.equal(refResponse.status,200)
+const {validateReference,referenceIndex,searchReference}=await import('../src/reference.mjs');const reference=validateReference(await refResponse.json());assert.ok(reference.count>=5000);assert.ok(reference.entries.some(r=>r.LekuPoj&&r.LekuHoabun));assert.ok(searchReference(referenceIndex(reference),'知道').length>0);assert.ok(js.includes('历史教材参考'));assert.ok(js.includes('原始例句（白话字）'));console.log('Historical reference:',reference.count,'records; examples:',reference.entries.filter(r=>r.LekuPoj).length,'records')
 const notices=await request('/licenses/opencc-js/PROJECT-NOTICE.txt');assert.equal(notices.status,200);assert.match(await notices.text(),/opencc-js 1.4.2/)
 const manifest=await (await request('/manifest.webmanifest')).json();assert.equal(manifest.display,'standalone')
 for(const icon of manifest.icons){const r=await request('/'+icon.src);assert.equal(r.status,200);assert.equal(Buffer.from(await r.arrayBuffer()).subarray(1,4).toString(),'PNG')}

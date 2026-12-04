@@ -2,7 +2,7 @@
 
 面向台湾闽南语（Taiwanese Hokkien）的词典探索、AI 辅助学习和复习工作台。
 
-**当前应用版本：v0.8.7（开发预览，已部署）** · [测试站点](https://hokkien-explorer-staging.cuitxpsy.workers.dev/)
+**当前代码版本：v0.9.0（历史教材参考，待构建）** · [测试站点](https://hokkien-explorer-staging.cuitxpsy.workers.dev/)
 
 ## 当前功能
 - 18 个独立基础示例词、19,775 条 iTaigi CC0 对照词，统一检索汉字、台罗和普通话释义；无真实词频或正式分级。
@@ -37,4 +37,4 @@ npm run build
 - [数据来源与授权](docs/data-sources.md)
 - [Cloudflare 部署说明](docs/cloudflare-setup.md)
 
-主分支推送触发 Cloudflare Workers Builds；仅测试白名单用户可登录与使用站内 AI。不要将真实凭据提交至仓库。ChatGPT 订阅官方直连尚未实现，普通 API 独立计费。v0.8.6 已部署，Python 3/3、JS 74/74、Vite 编译、PWA 及线上 HTTP smoke 通过，真实问题与浏览器验收待补。增强本地自由提问连续短语匹配和候选来源说明；不引入未授权词典全文，不改写词条，不调用付费模型。v0.8.7 词汇探索与 AI 本地候选支持简繁字形匹配，保留原始字段及原字形优先，不做地域词汇替换。两次构建均通过 Python 3/3、JS 77/77、Vite/PWA、HTTP smoke；精简构建前端 gzip 122.35 KB，真实词典「学校」「學校」均匹配 3 条并有共同 ID；上游授权文件已部署。真实浏览器性能、真实登录及 AI 回答仍待验收。下一阶段优先真实使用验收与权威词典资料增强。
+主分支推送触发 Cloudflare Workers Builds；仅测试白名单用户可登录与使用站内 AI。不要将真实凭据提交至仓库。ChatGPT 订阅官方直连尚未实现，普通 API 独立计费。v0.8.6 已部署，Python 3/3、JS 74/74、Vite 编译、PWA 及线上 HTTP smoke 通过，真实问题与浏览器验收待补。增强本地自由提问连续短语匹配和候选来源说明；不引入未授权词典全文，不改写词条，不调用付费模型。v0.8.7 词汇探索与 AI 本地候选支持简繁字形匹配，保留原始字段及原字形优先，不做地域词汇替换。两次构建均通过 Python 3/3、JS 77/77、Vite/PWA、HTTP smoke；精简构建前端 gzip 122.35 KB，真实词典「学校」「學校」均匹配 3 条并有共同 ID；上游授权文件已部署。真实浏览器性能、真实登录及 AI 回答仍待验收。v0.9.0 增加独立《台灣白話基礎語句》（1956，CC BY-SA 4.0）历史参考，按需载入、保留原文及页码，不自动收藏或发送给 AI；现代官方词典仍外链。待构建和真实浏览器验收。
