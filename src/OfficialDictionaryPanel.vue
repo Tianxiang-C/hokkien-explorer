@@ -26,7 +26,7 @@ watch(()=>props.word.id,()=>{if(opened.value)useWord()})
 <div id="official-dictionary" v-if="opened" class="fold-content">
 <p><strong>教育部《臺灣台語常用詞辭典》</strong></p>
 <p class="muted">原始文字按词目 ID、义项 ID 与例句顺序关联。仅格式转换；保留繁体、台罗、原始译文与编号。检索结果是候选，不自动认定为当前学习词条的相同读音或义项。本区只读，不自动发给 AI，不暗示官方认可本站。</p>
-<div class="controls"><a :href="OFFICIAL_COPYRIGHT" target="_blank" rel="noopener noreferrer">版权声明 ↗</a><a :href="OFFICIAL_LICENSE" target="_blank" rel="noopener noreferrer">CC BY-ND 3.0 TW ↗</a><a :href="OFFICIAL_DOWNLOAD" target="_blank" rel="noopener noreferrer">官方原始下载 ↗</a><a :href="OFFICIAL_MIRROR" target="_blank" rel="noopener noreferrer">固定数据快照 ↗</a></div>
+<div class="controls"><a :href="OFFICIAL_COPYRIGHT" target="_blank" rel="noopener noreferrer">版权声明 ↗</a><a :href="OFFICIAL_LICENSE" target="_blank" rel="noopener noreferrer">CC BY-ND 3.0 TW ↗</a><a :href="OFFICIAL_DOWNLOAD" target="_blank" rel="noopener noreferrer">官方原始下载 ↗</a><a :href="OFFICIAL_MIRROR" target="_blank" rel="noopener noreferrer">快照校验记录 ↗</a></div>
 <p v-if="metadata" class="muted">2026-10-19 原始 ODS 快照 · {{metadata.counts.詞目.toLocaleString()}} 词目 · {{metadata.counts.義項.toLocaleString()}} 义项 · {{metadata.counts.例句.toLocaleString()}} 例句记录。暂未导入其他辅助表与录音。</p>
 <label for="official-query">查官方原文（汉字、台罗、释义）</label><input id="official-query" v-model="search" maxlength="150" placeholder="例如：知影 / tsai-iann / 知道">
 <div class="controls"><button @click="useWord">查当前词读音</button><button v-if="query.trim()" @click="search=query">查探索输入</button><button v-if="phase==='error'" @click="load">重试载入</button></div>

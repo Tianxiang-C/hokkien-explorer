@@ -107,10 +107,11 @@ def import_official(output=Path("public/data/official-dictionary.json"),local=No
     if local is not None:
         raw=local.read_bytes()
     else:
-        with urlopen(Request(MIRROR,headers={"User-Agent":"hokkien-explorer-official-import"}),timeout=90) as response:
+        with urlopen(Request(ORIGINAL,headers={"User-Agent":"hokkien-explorer-official-import"}),timeout=90) as response:
             raw=response.read(LIMIT+1)
-    if len(raw)>LIMIT or hashlib.sha256(raw).hexdigest()!=SHA256:
-        raise ValueError("Official ODS pinned SHA256 mismatch or too large")
+    if len(raw)>LIMIT: raise ValueError("Official ODS exceeds download limit")
+    actual=hashlib.sha256(raw).hexdigest()
+    if actual!=SHA256: raise ValueError("Official ODS pinned SHA256 mismatch; downloaded SHA256: "+actual)
     data=convert(raw)
     if not (10000<=data["counts"]["詞目"]<=30000 and data["counts"]["義項"]>=10000 and data["counts"]["例句"]>=10000):
         raise ValueError("Unexpected official dictionary counts: "+repr(data["counts"]))
