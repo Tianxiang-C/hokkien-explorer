@@ -19,8 +19,17 @@ function icon(size){
  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',h),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))])
 }
 for(const n of [192,512])await writeFile(join(dist,'icons','icon-'+n+'.png'),icon(n))
+// Preserve dependency license and attribution alongside the distributed browser bundle.
+const openccPath='node_modules/opencc-js',licenseDir=join(dist,'licenses','opencc-js')
+await mkdir(licenseDir,{recursive:true})
+const licenseNames=(await readdir(openccPath)).filter(n=>/^(license|notice|copyright|copying)([._-].*)?$/i.test(n))
+if(!licenseNames.length)throw Error('Missing opencc-js license files')
+const noticeFiles=[]
+for(const n of licenseNames){const path=join(licenseDir,n);await writeFile(path,await readFile(join(openccPath,n)));noticeFiles.push('licenses/opencc-js/'+n)}
+await writeFile(join(licenseDir,'NOTICE.txt'),'opencc-js 1.4.2 — https://github.com/nk2028/opencc-js\nMIT AND Apache-2.0; see upstream license files: '+licenseNames.join(', ')+'\n')
+noticeFiles.push('licenses/opencc-js/NOTICE.txt')
 const assets=(await readdir(join(dist,'assets'))).filter(x=>/\.(js|css)$/.test(x)).sort().map(x=>'assets/'+x)
-const files=['','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png',...assets]
+const files=['','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png',...assets,...noticeFiles]
 const h=createHash('sha256')
 const template=await readFile('scripts/sw-template.js','utf8')
 h.update(template)

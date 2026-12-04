@@ -81,3 +81,15 @@ test('question evidence joins adjacent Han segments and records provenance witho
  assert.match(freeStudyPrompt('公共汽车站',result),/对照释义精确匹配/)
  assert.ok(!questionTerms('公共汽车，站').some(t=>t.key==='公共汽车站'&&t.rank===2))
 })
+
+
+test('question evidence labels script aliases rather than claiming literal or semantic equivalence',()=>{
+ const a={id:'a',traditional:'冊',meaning:'書籍',roman:'tsheh',source:'itaigi-cc0'}
+ const b={id:'b',traditional:'書籍',meaning:'书籍',roman:'',source:'itaigi-cc0'}
+ const hits=questionEvidence([a,b],'「书籍」怎么说？')
+ assert.equal(hits[0]?.id,'b')
+ assert.equal(hits[1]?.evidenceMatch.kind,'对照释义简繁匹配')
+ assert.equal(hits[1]?.evidenceMatch.term,'书籍')
+ assert.equal(hits[1]?.meaning,'書籍')
+ assert.match(freeStudyPrompt('书籍',hits),/简繁匹配只是搜索别名/)
+})

@@ -21,3 +21,7 @@ Run `python3 scripts/import_dictionary.py` before `npm run build`. Generated pub
 ## v0.4 sentence sources
 
 The 14 authored practice sentences are independent teaching examples, explicitly pending native-speaker review, not corpus citations or Ministry of Education examples. Each has citation-tone romanization, translation, topic and stable word links. Official dictionary examples/audio remain linked, not republished. AI examples must be labelled generated and unverified. Users can store their own example and source notes locally. A future corpus example importer requires explicit redistribution permission and per-sentence provenance. The generated ID manifest is used to validate expanded cloud bookmarks. Expanded bookmarks are now supported in code; live D1 verification remains pending.
+
+## v0.8.7 search normalization
+
+opencc-js 1.4.2 (https://github.com/nk2028/opencc-js, https://www.npmjs.com/package/opencc-js/v/1.4.2), MIT AND Apache-2.0, bundles OpenCC conversion dictionaries. Only used for in-memory search aliases (tw2s, not regional vocabulary substitution); original source records, readings and links remain unaltered. Build copies upstream license files and notice to `/licenses/opencc-js/`. This is not a Hokkien orthography or semantic mapping and may collapse distinct words. No official ND data imported.

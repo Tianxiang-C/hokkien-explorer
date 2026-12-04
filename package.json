@@ -1,6 +1,6 @@
 {
   "name": "hokkien-explorer",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,7 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "vue": "^3.5.0"
+    "vue": "^3.5.0",
+    "opencc-js": "1.4.2"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.0",
