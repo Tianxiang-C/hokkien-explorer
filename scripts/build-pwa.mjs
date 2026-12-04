@@ -19,6 +19,17 @@ function icon(size){
  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',h),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))])
 }
 for(const n of [192,512])await writeFile(join(dist,'icons','icon-'+n+'.png'),icon(n))
+// Same original book mark as the installed PWA, with small-format browser fallbacks.
+const favicon=icon(32)
+await writeFile(join(dist,'icons','favicon-32.png'),favicon)
+await writeFile(join(dist,'icons','apple-touch-icon.png'),icon(180))
+// ICO header and single PNG image; no external dependency.
+const icoHeader=Buffer.alloc(22)
+icoHeader.writeUInt16LE(1,2);icoHeader.writeUInt16LE(1,4)
+icoHeader[6]=32;icoHeader[7]=32
+icoHeader.writeUInt16LE(1,10);icoHeader.writeUInt16LE(24,12)
+icoHeader.writeUInt32LE(favicon.length,14);icoHeader.writeUInt32LE(22,18)
+await writeFile(join(dist,'favicon.ico'),Buffer.concat([icoHeader,favicon]))
 // Preserve dependency license and attribution alongside the distributed browser bundle.
 const openccPath='node_modules/opencc-js',licenseDir=join(dist,'licenses','opencc-js')
 await mkdir(licenseDir,{recursive:true})
@@ -41,7 +52,7 @@ if(!noticeFiles.length)throw Error('Missing opencc-js license text')
 await writeFile(join(licenseDir,'PROJECT-NOTICE.txt'),'opencc-js 1.4.2 — https://github.com/nk2028/opencc-js\nMIT AND Apache-2.0; upstream license files: '+noticeFiles.join(', ')+'\n')
 noticeFiles.push('licenses/opencc-js/PROJECT-NOTICE.txt')
 const assets=(await readdir(join(dist,'assets'))).filter(x=>/\.(js|css)$/.test(x)).sort().map(x=>'assets/'+x)
-const files=['','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png',...assets,...noticeFiles]
+const files=['','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','favicon.svg','favicon.ico','icons/favicon-32.png','icons/apple-touch-icon.png',...assets,...noticeFiles]
 const h=createHash('sha256')
 const template=await readFile('scripts/sw-template.js','utf8')
 h.update(template)
