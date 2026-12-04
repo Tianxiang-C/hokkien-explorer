@@ -4,30 +4,55 @@ import {createHash} from 'node:crypto'
 import {deflateSync} from 'node:zlib'
 const dist='dist'
 await mkdir(join(dist,'icons'),{recursive:true})
-// Simple original book icon, generated as PNG without external dependencies.
+// Original speech-wave mark, rasterized with supersampling without external dependencies.
 function crc32(buf){let c=0xffffffff;for(const b of buf){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0)}return (c^0xffffffff)>>>0}
 function chunk(type,data){const t=Buffer.from(type),n=Buffer.alloc(4),c=Buffer.alloc(4);n.writeUInt32BE(data.length);c.writeUInt32BE(crc32(Buffer.concat([t,data])));return Buffer.concat([n,t,data,c])}
+// The geometry and colors match public/favicon-speech.svg.
+const green=[39,94,77],cream=[245,244,239]
+function rounded(x,y,l,t,w,h,r){
+ const dx=Math.max(l+r-x,0,x-(l+w-r)),dy=Math.max(t+r-y,0,y-(t+h-r))
+ return x>=l&&x<=l+w&&y>=t&&y<=t+h&&dx*dx+dy*dy<=r*r
+}
+function triangle(x,y){
+ return x>=28&&y>=65&&y<=85&&y>=65+(x-28)*5/21&&y<=85-(x-28)*15/21
+}
+function bar(x,y,c,top,bottom){
+ const dy=Math.max(top-y,0,y-bottom)
+ return (x-c)**2+dy**2<=3.5**2
+}
+function sample(x,y){
+ if(!rounded(x,y,0,0,100,100,20))return [0,0,0,0]
+ const bubble=rounded(x,y,15,18,70,56,19)||triangle(x,y)
+ const wave=bar(x,y,36,42,50)||bar(x,y,50,32,60)||bar(x,y,64,39,53)
+ return [...(bubble&&!wave?cream:green),255]
+}
 function icon(size){
- const raw=Buffer.alloc((size*3+1)*size)
+ const raw=Buffer.alloc((size*4+1)*size),ss=4
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-  const a=x/size,b=y/size, i=y*(size*3+1)+1+3*x
-  const page=b>.25&&b<.73&&((a>.19&&a<.47)||(a>.53&&a<.81))
-  const line=page&&((b>.39&&b<.42)||(b>.49&&b<.52)||(b>.59&&b<.62))&&((a>.24&&a<.42)||(a>.58&&a<.76))
-  const color=page&&!line?[245,244,239]:[39,94,77];raw.set(color,i)
+  let r=0,g=0,b=0,a=0
+  for(let sy=0;sy<ss;sy++)for(let sx=0;sx<ss;sx++){
+   const c=sample((x+(sx+.5)/ss)*100/size,(y+(sy+.5)/ss)*100/size)
+   if(c[3]){r+=c[0];g+=c[1];b+=c[2];a++}
+  }
+  const i=y*(size*4+1)+1+4*x
+  raw.set(a?[Math.round(r/a),Math.round(g/a),Math.round(b/a),Math.round(a*255/(ss*ss))]:[0,0,0,0],i)
  }
- const h=Buffer.alloc(13);h.writeUInt32BE(size);h.writeUInt32BE(size,4);h[8]=8;h[9]=2
+ const h=Buffer.alloc(13);h.writeUInt32BE(size);h.writeUInt32BE(size,4);h[8]=8;h[9]=6
  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',h),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))])
 }
-for(const n of [192,512])await writeFile(join(dist,'icons','icon-'+n+'.png'),icon(n))
-// Same original book mark as the installed PWA, with small-format browser fallbacks.
+for(const n of [192,512]){const bytes=icon(n);await writeFile(join(dist,'icons','icon-'+n+'.png'),bytes);await writeFile(join(dist,'icons','speech-'+n+'.png'),bytes)}
+// All formats use the same speech-wave mark. Keep old paths for compatibility.
 const favicon=icon(32)
 await writeFile(join(dist,'icons','favicon-32.png'),favicon)
-await writeFile(join(dist,'icons','apple-touch-icon.png'),icon(180))
+await writeFile(join(dist,'icons','speech-32.png'),favicon)
+const touch=icon(180)
+await writeFile(join(dist,'icons','apple-touch-icon.png'),touch)
+await writeFile(join(dist,'icons','speech-180.png'),touch)
 // ICO header and single PNG image; no external dependency.
 const icoHeader=Buffer.alloc(22)
 icoHeader.writeUInt16LE(1,2);icoHeader.writeUInt16LE(1,4)
 icoHeader[6]=32;icoHeader[7]=32
-icoHeader.writeUInt16LE(1,10);icoHeader.writeUInt16LE(24,12)
+icoHeader.writeUInt16LE(1,10);icoHeader.writeUInt16LE(32,12)
 icoHeader.writeUInt32LE(favicon.length,14);icoHeader.writeUInt32LE(22,18)
 await writeFile(join(dist,'favicon.ico'),Buffer.concat([icoHeader,favicon]))
 // Preserve dependency license and attribution alongside the distributed browser bundle.
@@ -52,7 +77,7 @@ if(!noticeFiles.length)throw Error('Missing opencc-js license text')
 await writeFile(join(licenseDir,'PROJECT-NOTICE.txt'),'opencc-js 1.4.2 — https://github.com/nk2028/opencc-js\nMIT AND Apache-2.0; upstream license files: '+noticeFiles.join(', ')+'\n')
 noticeFiles.push('licenses/opencc-js/PROJECT-NOTICE.txt')
 const assets=(await readdir(join(dist,'assets'))).filter(x=>/\.(js|css)$/.test(x)).sort().map(x=>'assets/'+x)
-const files=['','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','favicon.svg','favicon.ico','icons/favicon-32.png','icons/apple-touch-icon.png',...assets,...noticeFiles]
+const files=['','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','favicon.svg','favicon.ico','icons/favicon-32.png','icons/apple-touch-icon.png','favicon-speech.svg','icons/speech-32.png','icons/speech-180.png','icons/speech-192.png','icons/speech-512.png',...assets,...noticeFiles]
 const h=createHash('sha256')
 const template=await readFile('scripts/sw-template.js','utf8')
 h.update(template)

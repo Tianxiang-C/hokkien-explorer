@@ -14,7 +14,7 @@ let js='',lastAsset=''
 for(let i=0;i<30;i++){
  try{
   const home=await request('/');assert.equal(home.status,200)
-  const html=await home.text();assert.match(html,/闽南语探索/);assert.match(html,/rel="icon"[^>]*href="\.\/favicon\.svg"/);assert.match(html,/rel="icon"[^>]*href="\.\/icons\/favicon-32\.png"/);assert.match(html,/rel="apple-touch-icon"[^>]*href="\.\/icons\/apple-touch-icon\.png"/)
+  const html=await home.text();assert.match(html,/闽南语探索/);assert.match(html,/rel="icon"[^>]*href="\.\/favicon-speech\.svg"/);assert.match(html,/rel="icon"[^>]*href="\.\/icons\/speech-32\.png"/);assert.match(html,/rel="apple-touch-icon"[^>]*href="\.\/icons\/speech-180\.png"/)
   const entry=html.match(/<script[^>]+src="([^"]+\.js)"/);assert.ok(entry,'compiled entry missing')
   lastAsset=entry[1];const bundle=await request(entry[1]);assert.equal(bundle.status,200)
   js=await bundle.text();if(js.includes('v0.9.1'))break
@@ -42,12 +42,12 @@ const {validateReference,referenceIndex,searchReference}=await import('../src/re
 const officialResponse=await request('/data/official-dictionary.json');assert.equal(officialResponse.status,200)
 const {validateOfficial,officialIndex,searchOfficial}=await import('../src/official-dictionary.mjs');const official=validateOfficial(await officialResponse.json());assert.ok(official.counts.詞目>=10000);assert.ok(official.counts.義項>=10000);assert.ok(official.counts.例句>=10000);const officialHits=searchOfficial(officialIndex(official),'知影');assert.ok(officialHits.some(e=>e.word.漢字==='知影'&&e.senses.length));assert.ok(js.includes('官方词典原文'));assert.ok(js.includes('CC BY-ND 3.0 TW'));console.log('Official dictionary:',JSON.stringify(official.counts),'real query matches:',officialHits.length)
 const notices=await request('/licenses/opencc-js/PROJECT-NOTICE.txt');assert.equal(notices.status,200);assert.match(await notices.text(),/opencc-js 1.4.2/)
-const svgIcon=await request('/favicon.svg');assert.equal(svgIcon.status,200);assert.match(svgIcon.headers.get('content-type')||'',/image\/svg\+xml/);assert.match(await svgIcon.text(),/<svg[^>]*viewBox="0 0 100 100"/)
-for(const [path,size] of [['/icons/favicon-32.png',32],['/icons/apple-touch-icon.png',180]]){const r=await request(path);assert.equal(r.status,200);assert.match(r.headers.get('content-type')||'',/image\/png/);const b=Buffer.from(await r.arrayBuffer());assert.equal(b.subarray(1,4).toString(),'PNG');assert.equal(b.readUInt32BE(16),size);assert.equal(b.readUInt32BE(20),size)}
+const svgIcon=await request('/favicon.svg');assert.equal(svgIcon.status,200);assert.match(svgIcon.headers.get('content-type')||'',/image\/svg\+xml/);const svgText=await svgIcon.text();assert.match(svgText,/<svg[^>]*viewBox="0 0 100 100"/);assert.ok(svgText.includes('M36 42v8M50 32v28M64 39v14'));const newSvg=await request('/favicon-speech.svg');assert.equal(newSvg.status,200);assert.equal(await newSvg.text(),svgText)
+for(const [path,size] of [['/icons/favicon-32.png',32],['/icons/apple-touch-icon.png',180],['/icons/speech-32.png',32],['/icons/speech-180.png',180]]){const r=await request(path);assert.equal(r.status,200);assert.match(r.headers.get('content-type')||'',/image\/png/);const b=Buffer.from(await r.arrayBuffer());assert.equal(b.subarray(1,4).toString(),'PNG');assert.equal(b.readUInt32BE(16),size);assert.equal(b.readUInt32BE(20),size)}
 const ico=await request('/favicon.ico');assert.equal(ico.status,200);const icoBytes=Buffer.from(await ico.arrayBuffer());assert.equal(icoBytes.readUInt16LE(2),1);assert.equal(icoBytes.readUInt16LE(4),1);assert.equal(icoBytes[6],32);assert.equal(icoBytes.subarray(23,26).toString(),'PNG');console.log('Browser favicon, ICO fallback and Apple touch icon verified')
-const manifest=await (await request('/manifest.webmanifest')).json();assert.equal(manifest.display,'standalone')
+const manifest=await (await request('/manifest.webmanifest')).json();assert.equal(manifest.display,'standalone');assert.deepEqual(manifest.icons.map(i=>i.src),['icons/speech-192.png','icons/speech-512.png'])
 for(const icon of manifest.icons){const r=await request('/'+icon.src);assert.equal(r.status,200);assert.equal(Buffer.from(await r.arrayBuffer()).subarray(1,4).toString(),'PNG')}
-const sw=await request('/sw.js');assert.equal(sw.status,200);const swText=await sw.text();assert.match(swText,/relative\.startsWith\('api\/'\)/);for(const path of ['favicon.svg','favicon.ico','icons/favicon-32.png','icons/apple-touch-icon.png'])assert.ok(swText.includes(path))
+const sw=await request('/sw.js');assert.equal(sw.status,200);const swText=await sw.text();assert.match(swText,/relative\.startsWith\('api\/'\)/);for(const path of ['favicon.svg','favicon.ico','icons/favicon-32.png','icons/apple-touch-icon.png','favicon-speech.svg','icons/speech-32.png','icons/speech-180.png','icons/speech-192.png','icons/speech-512.png'])assert.ok(swText.includes(path))
 assert.equal((await request('/api/bookmarks')).status,expectedLogin?401:503)
 
 if(expectedLogin){
