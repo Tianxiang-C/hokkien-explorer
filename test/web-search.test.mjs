@@ -68,3 +68,16 @@ test('saved search metadata bounded without leaking upstream tool blocks',()=>{
  assert.ok(out.limited);assert.ok(new TextEncoder().encode(JSON.stringify(out)).length<=MAX_GROUNDING_BYTES)
  assert.ok(out.citations.every(c=>c.index<=out.sources.length))
 })
+
+
+test('question evidence joins adjacent Han segments and records provenance without mutating entries',()=>{
+ const phrase={id:'phrase',traditional:'車站',roman:'tshia-tsām',meaning:'公共汽车站',source:'itaigi-cc0'}
+ const part={id:'part',traditional:'公車',roman:'kong-tshia',meaning:'公共汽车',source:'itaigi-cc0'}
+ const result=questionEvidence([part,phrase],'请问公共汽车站怎么说？')
+ assert.equal(result[0]?.id,'phrase')
+ assert.equal(result[0]?.evidenceMatch.kind,'对照释义精确匹配')
+ assert.equal(result[0]?.evidenceMatch.term,'公共汽车站')
+ assert.equal(phrase.evidenceMatch,undefined)
+ assert.match(freeStudyPrompt('公共汽车站',result),/对照释义精确匹配/)
+ assert.ok(!questionTerms('公共汽车，站').some(t=>t.key==='公共汽车站'&&t.rank===2))
+})
