@@ -9,10 +9,8 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree as ET
 
-REVISION="51f8425a76c33c3ed16049c8318bb01cda2b47e9"
-SNAPSHOT="20261019-0109"
-SHA256="0dd818433182c82962b23145f56aa411292e6731c33fa811db88209ae4502153"
-MIRROR=f"https://raw.githubusercontent.com/ChhoeTaigi/KipSutianDataMirror/{REVISION}/public/{SNAPSHOT}/tangloo/KipSutianData.ods"
+SNAPSHOT="2026-12-04"
+SHA256="c6b317291702b4328fe06c40b67be79b065b15d811c6ed419d621de583c3f63c"
 ORIGINAL="https://sutian.moe.edu.tw/media/senn/ods/kautian.ods"
 LIMIT=25*1024*1024
 NS={"table":"urn:oasis:names:tc:opendocument:xmlns:table:1.0","text":"urn:oasis:names:tc:opendocument:xmlns:text:1.0","office":"urn:oasis:names:tc:opendocument:xmlns:office:1.0"}
@@ -102,7 +100,7 @@ def convert(raw):
             raise ValueError("Invalid example relation "+repr(key))
         seen.add(key)
         sense["examples"].append(row)
-    return {"schema":1,"source":"moe-official-nd","title":"教育部《臺灣台語常用詞辭典》","license":"CC-BY-ND-3.0-TW","licenseUrl":"https://creativecommons.org/licenses/by-nd/3.0/tw/","copyrightUrl":"https://sutian.moe.edu.tw/zh-hant/piantsip/pankhuan-singbing/","sourceUrl":"https://sutian.moe.edu.tw/zh-hant/siongkuantsuguan/","snapshot":SNAPSHOT,"mirrorRevision":REVISION,"sha256":hashlib.sha256(raw).hexdigest(),"changes":"ODS to JSON; original cells of 詞目, 義項, 例句 retained; relations joined by original IDs. No text adaptations.","counts":{name:len(rows) for name,rows in tables.items()},"entries":list(words.values())}
+    return {"schema":1,"source":"moe-official-nd","title":"教育部《臺灣台語常用詞辭典》","license":"CC-BY-ND-3.0-TW","licenseUrl":"https://creativecommons.org/licenses/by-nd/3.0/tw/","copyrightUrl":"https://sutian.moe.edu.tw/zh-hant/piantsip/pankhuan-singbing/","sourceUrl":"https://sutian.moe.edu.tw/zh-hant/siongkuantsuguan/","snapshot":SNAPSHOT,"downloadUrl":ORIGINAL,"sha256":hashlib.sha256(raw).hexdigest(),"changes":"ODS to JSON; original cells of 詞目, 義項, 例句 retained; relations joined by original IDs. No text adaptations.","counts":{name:len(rows) for name,rows in tables.items()},"entries":list(words.values())}
 def import_official(output=Path("public/data/official-dictionary.json"),local=None):
     if local is not None:
         raw=local.read_bytes()
