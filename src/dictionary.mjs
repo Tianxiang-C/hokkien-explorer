@@ -85,7 +85,8 @@ export function questionEvidence(entries,question,explicit='',limit=6){
   for(const t of terms){
    const inHead=head.includes(t.key),inGloss=gloss.includes(t.key)
    const partial=t.rank===0&&t.key.length>=2&&[...head,...gloss].some(x=>x.includes(t.key))
-   const next=inHead||inGloss?t.rank*10+(inHead?0:1):partial?5:Infinity
+   // Keep explicit/full/phrase/segment priority; within one rank prefer longer exact matches of the same field.
+   const next=inHead||inGloss?t.rank*1000+(inHead?0:200)-t.key.length:partial?500:Infinity
    if(next<score){score=next;match={term:t.key,kind:inHead?'词头精确匹配':inGloss?'对照释义精确匹配':'指定词部分匹配'}}
   }
   if(match)matches.push({w:{...w,evidenceMatch:match},score})
