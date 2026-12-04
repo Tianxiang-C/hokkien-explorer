@@ -3,7 +3,7 @@ const CACHE=PREFIX+'__REVISION__'
 const FILES=__FILES__
 const at=p=>new URL(p,self.registration.scope).href
 const allowed=new Set(FILES.map(at))
-const dictionaries=new Set([at('data/itaigi.json'),at('data/basic-vocabulary-1956.json')])
+const dictionaries=new Set([at('data/itaigi.json'),at('data/basic-vocabulary-1956.json'),at('data/official-dictionary.json')])
 const home=at('')
 const safe=r=>r&&r.ok&&!r.redirected&&r.type==='basic'
 self.addEventListener('install',event=>{

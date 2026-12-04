@@ -171,3 +171,6 @@ __pycache__/
 
 /public/data/basic-vocabulary-1956.json
 /public/data/basic-vocabulary-1956.tmp
+
+/public/data/official-dictionary.json
+/public/data/official-dictionary.tmp

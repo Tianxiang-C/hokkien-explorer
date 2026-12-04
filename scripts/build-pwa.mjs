@@ -47,7 +47,7 @@ const template=await readFile('scripts/sw-template.js','utf8')
 h.update(template)
 for(const f of files)h.update(await readFile(join(dist,f||'index.html')))
 // Changing the dictionary must invalidate its lazy cache too.
-for(const name of ['itaigi.json','basic-vocabulary-1956.json']){try{h.update(await readFile(join(dist,'data',name)))}catch{}}
+for(const name of ['itaigi.json','basic-vocabulary-1956.json','official-dictionary.json']){try{h.update(await readFile(join(dist,'data',name)))}catch{}}
 const revision=h.digest('hex').slice(0,16)
 await writeFile(join(dist,'sw.js'),template.replace('__REVISION__',revision).replace('__FILES__',JSON.stringify(files)))
 console.log('PWA offline shell generated:',revision,files.length,'files')

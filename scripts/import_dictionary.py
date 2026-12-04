@@ -56,5 +56,7 @@ def main():
     if not args.input and args.output == Path("public/data/itaigi.json"):
         from import_reference import import_reference
         import_reference()
+        from import_official import import_official
+        import_official()
 
 if __name__=="__main__": main()
