@@ -22,12 +22,24 @@ for(const n of [192,512])await writeFile(join(dist,'icons','icon-'+n+'.png'),ico
 // Preserve dependency license and attribution alongside the distributed browser bundle.
 const openccPath='node_modules/opencc-js',licenseDir=join(dist,'licenses','opencc-js')
 await mkdir(licenseDir,{recursive:true})
-const licenseNames=(await readdir(openccPath)).filter(n=>/^(license|notice|copyright|copying)([._-].*)?$/i.test(n))
-if(!licenseNames.length)throw Error('Missing opencc-js license files')
+const licenseRoots=(await readdir(openccPath,{withFileTypes:true})).filter(n=>/^(licenses?|notice|copyright|copying|third[_-]party[_-]licenses)([._-].*)?$/i.test(n.name))
+if(!licenseRoots.length)throw Error('Missing opencc-js license files')
 const noticeFiles=[]
-for(const n of licenseNames){const path=join(licenseDir,n);await writeFile(path,await readFile(join(openccPath,n)));noticeFiles.push('licenses/opencc-js/'+n)}
-await writeFile(join(licenseDir,'NOTICE.txt'),'opencc-js 1.4.2 — https://github.com/nk2028/opencc-js\nMIT AND Apache-2.0; see upstream license files: '+licenseNames.join(', ')+'\n')
-noticeFiles.push('licenses/opencc-js/NOTICE.txt')
+async function copyLicense(relative){
+ const source=join(openccPath,relative),target=join(licenseDir,relative)
+ const {stat}=await import('node:fs/promises')
+ if((await stat(source)).isDirectory()){
+  await mkdir(target,{recursive:true})
+  for(const n of await readdir(source))await copyLicense(relative+'/'+n)
+ }else{
+  await writeFile(target,await readFile(source))
+  noticeFiles.push('licenses/opencc-js/'+relative)
+ }
+}
+for(const n of licenseRoots)await copyLicense(n.name)
+if(!noticeFiles.length)throw Error('Missing opencc-js license text')
+await writeFile(join(licenseDir,'PROJECT-NOTICE.txt'),'opencc-js 1.4.2 — https://github.com/nk2028/opencc-js\nMIT AND Apache-2.0; upstream license files: '+noticeFiles.join(', ')+'\n')
+noticeFiles.push('licenses/opencc-js/PROJECT-NOTICE.txt')
 const assets=(await readdir(join(dist,'assets'))).filter(x=>/\.(js|css)$/.test(x)).sort().map(x=>'assets/'+x)
 const files=['','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png',...assets,...noticeFiles]
 const h=createHash('sha256')

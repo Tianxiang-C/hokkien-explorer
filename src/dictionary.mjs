@@ -1,6 +1,6 @@
 import {CONTENT_POLICY} from './content-policy.mjs'
 import {normalize} from './core.mjs'
-import OpenCC from 'opencc-js'
+import OpenCC from 'opencc-js/t2cn'
 export function validateDataset(data){
  if(data?.schema!==1||data.source!=='itaigi-cc0'||data.license!=='CC0-1.0'||!Array.isArray(data.entries)||data.entries.length!==data.count||data.count>100000)throw new Error('invalid_dictionary')
  const ids=new Set()

@@ -25,11 +25,19 @@ assert.ok(js.includes('v0.8.7'),'Expected v0.8.7 bundle not visible at canonical
 assert.ok(js.includes('连续短语匹配'));assert.ok(js.includes('简繁匹配，保留原字形'));assert.ok(js.includes('对照释义简繁匹配'));assert.ok(js.includes('词头精确匹配'));assert.ok(js.includes('普通话释义'));assert.ok(js.includes('联网核查'));assert.ok(js.includes('web-toggle'));assert.ok(js.includes('学习资料已同步'));assert.ok(js.includes('收藏同步冲突'));assert.ok(js.includes('DeepSeek 联网与普通对话共享近期上下文'));assert.ok(js.includes('临时联网问答'));assert.ok(!js.includes('本次独立核查'));assert.ok(js.includes('Google 返回的检索来源'));assert.ok(js.includes('DeepSeek 返回的检索来源'));assert.ok(js.includes('DeepSeek Flash（默认）'));assert.ok(js.includes('历史会话'));assert.ok(js.includes('另存为新会话'));assert.ok(js.includes('一个中国原则'));assert.ok(js.includes('查看原始结构化返回'));assert.ok(js.includes('本次未识别到有效的结构化例句'))
 const dict=await request('/data/itaigi.json');assert.equal(dict.status,200);const data=await dict.json();assert.equal(data.entries.length,data.count);assert.ok(data.count>=10000);assert.equal(data.license,'CC0-1.0')
 const {unifiedSearch}=await import('../src/dictionary.mjs')
+const firstSearchStart=performance.now()
 const greeting=unifiedSearch(data.entries,'你好')
+const firstSearchMs=performance.now()-firstSearchStart
+const secondSearchStart=performance.now()
+const traditional=unifiedSearch(data.entries,'學校'),simplified=unifiedSearch(data.entries,'学校')
+const repeatSearchMs=performance.now()-secondSearchStart
+assert.ok(traditional.length>0&&simplified.length>0,'Real dataset school query unavailable')
+assert.ok(traditional.some(w=>simplified.some(s=>s.id===w.id)),'No common source record across school spellings')
+console.log('Real dataset school lookup:',traditional.length,'traditional;',simplified.length,'simplified; first query',Math.round(firstSearchMs),'ms; two repeat queries',Math.round(repeatSearchMs),'ms')
 console.log('Real dataset greeting lookup:',greeting.length,'matches; if empty, UI offers free AI query')
 assert.ok(unifiedSearch(data.entries,data.entries[0].traditional||data.entries[0].roman).length>0)
 const ids=await (await request('/data/itaigi-ids.json')).json();assert.equal(ids.length,data.count);assert.equal(new Set(ids).size,data.count);assert.equal(ids[0],data.entries[0].id)
-const notices=await request('/licenses/opencc-js/NOTICE.txt');assert.equal(notices.status,200);assert.match(await notices.text(),/opencc-js 1.4.2/)
+const notices=await request('/licenses/opencc-js/PROJECT-NOTICE.txt');assert.equal(notices.status,200);assert.match(await notices.text(),/opencc-js 1.4.2/)
 const manifest=await (await request('/manifest.webmanifest')).json();assert.equal(manifest.display,'standalone')
 for(const icon of manifest.icons){const r=await request('/'+icon.src);assert.equal(r.status,200);assert.equal(Buffer.from(await r.arrayBuffer()).subarray(1,4).toString(),'PNG')}
 const sw=await request('/sw.js');assert.equal(sw.status,200);assert.match(await sw.text(),/relative\.startsWith\('api\/'\)/)
