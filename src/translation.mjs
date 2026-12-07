@@ -30,5 +30,5 @@ export function parseTranslation(content) {
 }
 
 export function localHokkienVoice(voices) {
- return voices.find(voice => voice.localService && /^(?:nan|zh-nan)(?:-|$)/i.test(voice.lang))
+ return voices.find(voice => voice.localService && /^(?:nan|zh-nan)(?:-[a-z]{4})?-TW(?:-|$)/i.test(voice.lang))
 }

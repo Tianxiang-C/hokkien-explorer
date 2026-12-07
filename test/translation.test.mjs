@@ -16,6 +16,6 @@ test('only a local voice explicitly tagged Southern Min can play translations',(
  const mandarin={lang:'zh-TW',localService:true}
  const remote={lang:'nan-TW',localService:false}
  const voice={lang:'nan-TW',localService:true}
- assert.equal(localHokkienVoice([mandarin,remote]),undefined)
+ assert.equal(localHokkienVoice([mandarin,remote,{lang:'nan',localService:true},{lang:'nan-CN',localService:true}]),undefined)
  assert.equal(localHokkienVoice([mandarin,remote,voice]),voice)
 })

@@ -41,8 +41,8 @@ Verification 2026-12-04: official ODS three sheets imported successfully, 29,592
 ## 官方真人音档与整句合成
 
 - 教育部《臺灣台語常用詞辭典》[版权声明](https://sutian.moe.edu.tw/zh-hant/piantsip/pankhuan-singbing/)将辞典原始文字与音档按 CC BY-ND 3.0 TW 提供。本站播放官网 MP3 原件，保留署名、词条入口和许可链接。
-- [官方下载](https://sutian.moe.edu.tw/und-hani/siongkuantsuguan/)提供词条和例句 MP3/WAV。通过 HTTP 范围请求读取两个 MP3 ZIP 的中心目录，核实词目读音 22,298 个（ZIP 305,543,303 字节）和例句 17,907 个（ZIP 527,926,292 字节）。本站运行时无需下载压缩包。
+- [官方下载](https://sutian.moe.edu.tw/und-hani/siongkuantsuguan/)提供词条和例句 MP3/WAV。通过 HTTP 范围请求读取两个 MP3 ZIP 的中心目录，核实词目读音 22,298 个（ZIP 305,543,303 字节）和例句 17,907 个（ZIP 527,926,292 字节）。两套 ZIP 的 MP3 文件名均与对应 ODS 音档列逐一吻合。本站运行时无需下载压缩包。
 - 主音读例：ODS 的 `4408(1)` 对应 ZIP 的 `4/4408(1).mp3`，官网播放器路径为 `/media/senn/mp3/imtong/subak/4/4408.mp3`。例句 `4408-1-1` 对应 ZIP 的 `4/4408-1-1.mp3`，同例句官网播放器使用 `/media/senn/mp3/imtong/leku/50/50301.mp3`。两段 MP3 抽查均返回 HTTP 206 和 audio/mpeg。例句网页编号单独分配，须在指定官网词目下按汉字和台罗唯一匹配。缺少匹配时可从官方词条打开查阅。
 - 使用官网直接传输 MP3，本站仅按需获取公开词目页的例句播放地址。当前无需 R2。另建 R2 会增加存储与请求用量，并受账户尚未启用服务所限。
-- 站内优先使用设备提供的本机南部闽语语音，覆盖取决于浏览器及已安装声音。没有合适声音时，手动试听入口指向[写台文](https://taigi.anatomind.com/convert/)，其浏览器内置 MMS-TTS 使用白话字输入，模型适用 CC BY-NC 4.0，模型首载约 30 MB，另有约 11 MB 引擎，并有变调和鼻化限制。该站由用户自行粘贴台罗。
+- 站内优先使用设备提供的明确标记台湾地区的本机南部闽语语音，覆盖取决于浏览器及已安装声音。没有合适声音时，手动试听入口指向[写台文](https://taigi.anatomind.com/convert/)，其浏览器内置 MMS-TTS 使用白话字输入，模型适用 CC BY-NC 4.0，模型首载约 30 MB，另有约 11 MB 引擎，并有变调和鼻化限制。该站由用户自行粘贴台罗。
 - [Gua Hang Taigi TTS](https://huggingface.co/Ryanjelly/gua-hang-taigi-tts)的模型卡标示 CC BY-SA 4.0，已说明 CPU 推理与台罗处理，可作为独立候选，需验证浏览器可移植性、权重分发及台湾闽南语母语者听审。第三方公开演示的配额和部署条款不能作为站内服务承诺。
