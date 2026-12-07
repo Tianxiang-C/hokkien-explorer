@@ -1,3 +1,4 @@
+import {officialExamples} from './official-audio.mjs'
 import {conversationRoute} from './conversations.mjs'
 import {seal,unseal,validMaster,validKey,supportedProvider} from './vault.mjs'
 import {cleanRecord} from '../src/record.mjs'
@@ -69,6 +70,8 @@ export async function handle(req,env){
  const url=new URL(req.url),path=url.pathname,method=req.method
  if(path!=='/api'&&!path.startsWith('/api/'))return env.ASSETS.fetch(req)
  if(path==='/api/status'&&method==='GET')return json({login:configured(env),ai:configured(env)&&env.ENABLE_AI==='true',chatgptPlan:false})
+ const audioWord = /^\/api\/official-examples\/([1-9][0-9]{0,8})$/.exec(path)
+ if (audioWord && method==='GET') return officialExamples(audioWord[1])
  if(!configured(env))return json({error:'service_not_configured'},503)
  if(url.origin!==env.APP_ORIGIN)return json({error:'wrong_origin'},400)
  if(!['GET','HEAD'].includes(method)&&!sameOrigin(req,env.APP_ORIGIN))return json({error:'origin_rejected'},403)

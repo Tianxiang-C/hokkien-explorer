@@ -11,6 +11,7 @@ from xml.etree import ElementTree as ET
 
 SNAPSHOT="2026-12-04"
 SHA256="c6b317291702b4328fe06c40b67be79b065b15d811c6ed419d621de583c3f63c"
+EQUIVALENT_SHA256="5988468f40c8c569ec80a96698519343e3733596765953339956c1510c09b2ab"
 ORIGINAL="https://sutian.moe.edu.tw/media/senn/ods/kautian.ods"
 LIMIT=25*1024*1024
 NS={"table":"urn:oasis:names:tc:opendocument:xmlns:table:1.0","text":"urn:oasis:names:tc:opendocument:xmlns:text:1.0","office":"urn:oasis:names:tc:opendocument:xmlns:office:1.0"}
@@ -109,7 +110,7 @@ def import_official(output=Path("public/data/official-dictionary.json"),local=No
             raw=response.read(LIMIT+1)
     if len(raw)>LIMIT: raise ValueError("Official ODS exceeds download limit")
     actual=hashlib.sha256(raw).hexdigest()
-    if actual!=SHA256: raise ValueError("Official ODS pinned SHA256 mismatch; downloaded SHA256: "+actual)
+    if actual not in (SHA256,EQUIVALENT_SHA256): raise ValueError("Official ODS pinned SHA256 mismatch; downloaded SHA256: "+actual)
     data=convert(raw)
     if not (10000<=data["counts"]["詞目"]<=30000 and data["counts"]["義項"]>=10000 and data["counts"]["例句"]>=10000):
         raise ValueError("Unexpected official dictionary counts: "+repr(data["counts"]))

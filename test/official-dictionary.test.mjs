@@ -19,3 +19,22 @@ test('official data rejects changed source hash, counts and cross-sense example 
  assert.throws(()=>validateOfficial({...data,counts:{詞目:1,義項:1,例句:2}}))
  assert.throws(()=>validateOfficial({...data,entries:[{word,senses:[{sense,examples:[{...example,義項id:'8'}]}]}]}))
 })
+
+test('main-reading URL requires matching official ID and primary audio filename',async()=>{
+ const {officialWordAudioUrl}=await import('../src/official-dictionary.mjs')
+ assert.equal(officialWordAudioUrl({詞目id:'4408',羅馬字音檔檔名:'4408(1)'}),
+  'https://sutian.moe.edu.tw/media/senn/mp3/imtong/subak/4/4408.mp3')
+ assert.equal(officialWordAudioUrl({詞目id:'4408',羅馬字音檔檔名:'4408(2)'}),null)
+ assert.equal(officialWordAudioUrl({詞目id:'4408',羅馬字音檔檔名:'1(1)'}),null)
+})
+
+test('official example audio requires a unique text and pronunciation match',async()=>{
+ const {officialExampleAudioUrl}=await import('../src/official-audio.mjs')
+ const example={詞目id:'4408',例句順序:'1',音檔檔名:'4408-1-1',漢字:'你敢知影？',羅馬字:'Lí kám tsai-iánn?'}
+ const clip={hanji:example.漢字,tailo:example.羅馬字.normalize('NFD'),path:'/media/senn/mp3/imtong/leku/50/50301.mp3'}
+ assert.equal(officialExampleAudioUrl(example,[clip]),'https://sutian.moe.edu.tw'+clip.path)
+ assert.equal(officialExampleAudioUrl(example,[clip,clip]),null)
+ assert.equal(officialExampleAudioUrl(example,[{...clip,tailo:'Ta̍k-ke hó!'}]),null)
+ assert.equal(officialExampleAudioUrl(example,[{...clip,path:'//example.org/50301.mp3'}]),null)
+ assert.equal(officialExampleAudioUrl({...example,音檔檔名:''},[clip]),null)
+})
